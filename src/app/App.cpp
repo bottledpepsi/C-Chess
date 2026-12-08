@@ -64,8 +64,8 @@ int main() {
     AssetManager assets;
 
     if (!assets.loadFont(
-        "arial",
-        "assets/fonts/arial.ttf"
+        "DejaVuSans",
+        "assets/fonts/DejaVuSans.ttf"
     )) {
         return 1;
     }

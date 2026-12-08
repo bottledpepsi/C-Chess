@@ -7,7 +7,7 @@ MoveHistoryPanel::MoveHistoryPanel(
     AssetManager &assetManager
 )
     : assets(assetManager),
-      label(assets.getFont("arial")) {
+      label(assets.getFont("DejaVuSans")) {
     background.setFillColor(MoveHistoryPanel::PANEL_COLOUR);
     rowHighlight.setFillColor(MoveHistoryPanel::ROW_ALT_COLOUR);
 }

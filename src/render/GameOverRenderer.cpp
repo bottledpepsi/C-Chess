@@ -5,8 +5,8 @@
 GameOverRenderer::GameOverRenderer(AssetManager &assetManager, const InputHandler &inputHandler)
     : assets(assetManager),
       input(inputHandler),
-      title(assets.getFont("arial"), ""),
-      subtitle(assets.getFont("arial"), "") {
+      title(assets.getFont("DejaVuSans"), ""),
+      subtitle(assets.getFont("DejaVuSans"), "") {
     title.setCharacterSize(32);
     title.setFillColor(sf::Color(240, 240, 240));
     title.setStyle(sf::Text::Bold);

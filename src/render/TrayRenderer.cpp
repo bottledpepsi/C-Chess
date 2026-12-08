@@ -5,7 +5,7 @@ TrayRenderer::TrayRenderer(
     AssetManager &assetManager
 )
     : assets(assetManager),
-      label(assets.getFont("arial")) {
+      label(assets.getFont("DejaVuSans")) {
     tray.setSize({0.f, TrayRenderer::TRAY_HEIGHT});
     tray.setFillColor(TrayRenderer::TRAY_COLOUR);
 }

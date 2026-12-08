@@ -25,7 +25,7 @@ BoardRenderer::BoardRenderer(
 )
     : board(board),
       assets(assetManager),
-      notation(assets.getFont("arial")),
+      notation(assets.getFont("DejaVuSans")),
       DestinationDot(1.f),
       captureRing(1.f) {
     DestinationDot.setFillColor(sf::Color(0, 0, 0, 90));

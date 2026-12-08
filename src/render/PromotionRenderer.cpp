@@ -26,7 +26,7 @@ namespace {
 PromotionRenderer::PromotionRenderer(AssetManager &assetManager, InputHandler &inputHandler)
     : assets(assetManager),
       input(inputHandler),
-      title(assets.getFont("arial"), "Promotion") {
+      title(assets.getFont("DejaVuSans"), "Promotion") {
     title.setCharacterSize(24);
     title.setFillColor(sf::Color(230, 230, 230));
 }
