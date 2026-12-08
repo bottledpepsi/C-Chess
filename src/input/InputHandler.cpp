@@ -3,6 +3,16 @@
 
 #include <cctype>
 
+namespace {
+    chess::Square clickTarget(const chess::Board &board, const chess::Move &move) {
+        if (move.typeOf() != chess::Move::CASTLING) {
+            return move.to();
+        }
+        const bool kingSide = move.to() > move.from();
+        return chess::Square::castling_king_square(kingSide, board.sideToMove());
+    }
+}
+
 InputHandler::InputHandler(chess::Board &board,
     sf::RenderWindow &window,
     sf::View &gameView,
@@ -21,9 +31,7 @@ InputHandler::InputHandler(chess::Board &board,
 }
 
 void InputHandler::playMoveSound(const chess::Move &move) {
-    const bool isCapture =
-        board_.at(move.to()) != chess::Piece::NONE ||
-        move.typeOf() == chess::Move::ENPASSANT;
+    const bool isCapture = board_.isCapture(move);
 
     if (isCapture) {
         captureSound_.play();
@@ -36,9 +44,7 @@ void InputHandler::recordMove(const chess::Move &move) {
     // Plain from-to algebraic form (e.g. "e2e4"). Captured squares are
     // read from the board before the move is applied, so call this
     // before board_.makeMove().
-    const bool isCapture =
-        board_.at(move.to()) != chess::Piece::NONE ||
-        move.typeOf() == chess::Move::ENPASSANT;
+    const bool isCapture = board_.isCapture(move);
 
     std::string text = static_cast<std::string>(move.from()) + static_cast<std::string>(move.to());
 
@@ -183,7 +189,7 @@ void InputHandler::handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &la
         for (const chess::Move &move: allLegalMoves) {
             if (move.from() == clicked) {
                 candidateMoves_.add(move);
-                legalDestinations_.push_back(move.to());
+                legalDestinations_.push_back(clickTarget(board_, move));
             }
         }
 
@@ -207,7 +213,7 @@ void InputHandler::handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &la
         for (const chess::Move &move: allLegalMoves) {
             if (move.from() == clicked) {
                 candidateMoves_.add(move);
-                legalDestinations_.push_back(move.to());
+                legalDestinations_.push_back(clickTarget(board_, move));
             }
         }
 
@@ -222,7 +228,7 @@ void InputHandler::attemptMove(chess::Square from, chess::Square to) {
     std::vector<const chess::Move *> matches;
 
     for (const chess::Move &move: candidateMoves_) {
-        if (move.from() == from && move.to() == to) {
+        if (move.from() == from && clickTarget(board_, move) == to) {
             matches.push_back(&move);
         }
     }
