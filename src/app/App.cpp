@@ -19,23 +19,36 @@
 
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
+#elif defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX   // stops windows.h breaking std::min and std::max
+#include <windows.h>
 #endif
 
-void setWorkingDirectoryToExecutablePath() {
+std::filesystem::path executablePath() {
 #if defined(__APPLE__)
     uint32_t size = 0;
-    _NSGetExecutablePath(nullptr, &size);
-
+    _NSGetExecutablePath(nullptr, &size);   // asks how big the buffer must be
     std::string buffer(size, '\0');
-    if (_NSGetExecutablePath(buffer.data(), &size) != 0) {
-        return;
-    }
-
-    std::filesystem::path exePath = std::filesystem::canonical(buffer);
-    std::filesystem::path exeDir = exePath.parent_path();
-
-    std::filesystem::current_path(exeDir);
+    if (_NSGetExecutablePath(buffer.data(), &size) != 0) return {};
+    return std::filesystem::canonical(buffer.c_str());
+#elif defined(_WIN32)
+    wchar_t buffer[MAX_PATH];
+    const DWORD length = GetModuleFileNameW(nullptr, buffer, MAX_PATH);
+    if (length == 0 || length == MAX_PATH) return {};   // failed or cut off
+    return std::filesystem::path(buffer);
+#else
+    std::error_code error;
+    const auto path = std::filesystem::read_symlink("/proc/self/exe", error);
+    return error ? std::filesystem::path{} : path;
 #endif
+}
+
+void setWorkingDirectoryToExecutablePath() {
+    const std::filesystem::path path = executablePath();
+    if (!path.empty()) {
+        std::filesystem::current_path(path.parent_path());
+    }
 }
 
 // Resizes the view to always match the window 1:1 in pixels (no
