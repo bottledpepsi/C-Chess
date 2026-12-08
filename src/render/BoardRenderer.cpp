@@ -44,13 +44,13 @@ void BoardRenderer::drawBoard(
 
     square.setSize({squareSize, squareSize});
 
-    const float dotRadius = (squareSize * 0.16f) * pixelScale;
+    const float dotRadius = (squareSize * 0.16f);
     DestinationDot.setRadius(dotRadius);
     DestinationDot.setOrigin({dotRadius, dotRadius});
 
-    const float ringRadius = (squareSize / 2.f - 4.f) * pixelScale;
+    const float ringRadius = (squareSize / 2.f - 4.f);
     captureRing.setRadius(ringRadius);
-    captureRing.setOutlineThickness(-4.f);
+    captureRing.setOutlineThickness(-4.f * pixelScale);
     captureRing.setOrigin({ringRadius, ringRadius});
 
     const unsigned int scaledCharacterSize =
