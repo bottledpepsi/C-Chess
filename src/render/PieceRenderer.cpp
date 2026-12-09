@@ -23,10 +23,10 @@ void PieceRenderer::drawPieces(sf::RenderWindow &window, const BoardLayout &layo
 
     for (int screenRank = 0; screenRank < BoardConstants::BOARD_SIZE; ++screenRank) {
         for (int screenFile = 0; screenFile < BoardConstants::BOARD_SIZE; ++screenFile) {
-            const int boardFile = BoardConstants::FLIPPED
+            const int boardFile = layout.flipped
                                       ? BoardConstants::BOARD_SIZE - 1 - screenFile
                                       : screenFile;
-            const int boardRank = BoardConstants::FLIPPED
+            const int boardRank = layout.flipped
                                       ? screenRank
                                       : BoardConstants::BOARD_SIZE - 1 - screenRank;
 

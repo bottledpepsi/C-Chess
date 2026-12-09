@@ -17,10 +17,10 @@ chess::Square BoardCoords::screenToSquare(sf::Vector2f boardLocalPos, const Boar
         return chess::Square::NO_SQ;
     }
 
-    const int boardFile = BoardConstants::FLIPPED
+    const int boardFile = layout.flipped
                               ? BoardConstants::BOARD_SIZE - 1 - screenFile
                               : screenFile;
-    const int boardRank = BoardConstants::FLIPPED
+    const int boardRank = layout.flipped
                               ? screenRank
                               : BoardConstants::BOARD_SIZE - 1 - screenRank;
 
@@ -35,10 +35,10 @@ sf::Vector2f BoardCoords::squareToScreen(chess::Square sq, const BoardLayout &la
     const int boardFile = sq.file();
     const int boardRank = sq.rank();
 
-    const int screenFile = BoardConstants::FLIPPED
+    const int screenFile = layout.flipped
                                ? BoardConstants::BOARD_SIZE - 1 - boardFile
                                : boardFile;
-    const int screenRank = BoardConstants::FLIPPED
+    const int screenRank = layout.flipped
                                ? boardRank
                                : BoardConstants::BOARD_SIZE - 1 - boardRank;
 

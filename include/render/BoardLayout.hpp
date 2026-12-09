@@ -7,6 +7,7 @@ struct BoardLayout {
     sf::Vector2f boardOrigin{0.f, 0.f};
     float squareSize = 1.f;
     float boardSize = 1.f; // squareSize * BoardConstants::BOARD_SIZE
+    bool flipped = false;  // true: Black at the bottom
 
     float trayWidth = 0.f;
     float trayHeight = 0.f;
@@ -22,6 +23,7 @@ struct BoardLayout {
         float trayHeight,
         float sideMargin,
         float verticalMargin,
-        float panelWidth
+        float panelWidth,
+        bool flipped = false
     );
 };

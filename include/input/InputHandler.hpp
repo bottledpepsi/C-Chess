@@ -48,6 +48,9 @@ public:
 
     const std::vector<std::string> &movesPlayed() const;
 
+    // True while the board is shown from Black's side (toggled with F).
+    bool boardFlipped() const;
+
 private:
     Game &game_;
     sf::RenderWindow &window_;
@@ -59,6 +62,7 @@ private:
 
     std::optional<chess::Square> selected_;
     bool fullscreen_ = false;
+    bool boardFlipped_ = false;
 
     std::vector<chess::Square> legalDestinations_;
 

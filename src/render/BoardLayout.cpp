@@ -8,9 +8,11 @@ BoardLayout BoardLayout::compute(
     const float trayHeight,
     const float sideMargin,
     const float verticalMargin,
-    const float panelWidth
+    const float panelWidth,
+    const bool flipped
 ) {
     BoardLayout layout;
+    layout.flipped = flipped;
 
     const auto windowWidth = static_cast<float>(windowSize.x);
     const auto windowHeightF = static_cast<float>(windowSize.y);

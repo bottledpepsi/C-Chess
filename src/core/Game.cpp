@@ -101,8 +101,38 @@ MoveOutcome Game::tryMove(chess::Square from, chess::Square to,
     captured_.push_back(capturedPiece(board_, *chosen));
     board_.makeMove(*chosen);
     result_ = board_.isGameOver();
+    ++revision_;
 
     return {MoveStatus::Played, capture};
+}
+
+void Game::newGame() {
+    board_ = chess::Board();
+    moves_.clear();
+    captured_.clear();
+    moveText_.clear();
+    result_ = {chess::GameResultReason::NONE, chess::GameResult::NONE};
+    ++revision_;
+}
+
+bool Game::undo() {
+    if (moves_.empty()) {
+        return false;
+    }
+
+    board_.unmakeMove(moves_.back());
+    moves_.pop_back();
+    captured_.pop_back();
+    moveText_.pop_back();
+    // A finished game becomes playable again; recomputing also covers the
+    // rare case where the earlier position was itself a draw by repetition.
+    result_ = board_.isGameOver();
+    ++revision_;
+    return true;
+}
+
+std::size_t Game::revision() const {
+    return revision_;
 }
 
 std::vector<chess::Piece> Game::capturedBy(const chess::Color capturer) const {

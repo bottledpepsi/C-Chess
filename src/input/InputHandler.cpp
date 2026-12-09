@@ -174,9 +174,27 @@ void InputHandler::attemptMove(chess::Square from, chess::Square to) {
     }
 }
 
+bool InputHandler::boardFlipped() const {
+    return boardFlipped_;
+}
+
 void InputHandler::handleKeyPress(sf::Keyboard::Key key) {
-    if (key != sf::Keyboard::Key::F11) {
-        return;
+    switch (key) {
+        case sf::Keyboard::Key::N:
+            game_.newGame();
+            clearSelection();
+            return;
+        case sf::Keyboard::Key::U:
+            game_.undo();
+            clearSelection();
+            return;
+        case sf::Keyboard::Key::F:
+            boardFlipped_ = !boardFlipped_;
+            return;
+        case sf::Keyboard::Key::F11:
+            break;
+        default:
+            return;
     }
 
     fullscreen_ = !fullscreen_;

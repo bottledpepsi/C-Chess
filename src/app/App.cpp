@@ -177,7 +177,7 @@ int main() {
 
     window.setVerticalSyncEnabled(true);
 
-    std::size_t lastRecordedMoveCount = 0;
+    std::size_t lastRecordedRevision = game.revision();
 
     while (window.isOpen()) {
         while (const std::optional event = window.pollEvent()) {
@@ -209,7 +209,8 @@ int main() {
             TrayRenderer::TRAY_HEIGHT,
             BOARD_SIDE_MARGIN,
             BOARD_VERTICAL_MARGIN,
-            MoveHistoryPanel::PANEL_WIDTH
+            MoveHistoryPanel::PANEL_WIDTH,
+            inputHandler.boardFlipped()
         );
 
         const float pixelScale = layout.squareSize / BoardConstants::REFERENCE_SQUARE_SIZE;
@@ -227,21 +228,24 @@ int main() {
             inputHandler.legalCaptures()
         );
 
-        // Each tray shows what its owner has captured: Black's tray is on top.
+        // Each tray shows what its owner has captured. The side at the
+        // bottom of the board owns the bottom tray.
+        const chess::Color bottomOwner = layout.flipped ? chess::Color::BLACK : chess::Color::WHITE;
         trayRenderer.drawTrays(
             window,
             layout,
-            game.capturedBy(chess::Color::BLACK),
-            game.capturedBy(chess::Color::WHITE)
+            game.capturedBy(~bottomOwner),
+            game.capturedBy(bottomOwner)
         );
 
-        if (const auto &movesPlayed = inputHandler.movesPlayed();
-            movesPlayed.size() != lastRecordedMoveCount) {
+        // Rebuilt on any change (new move, undo, new game), not just a
+        // different move count.
+        if (game.revision() != lastRecordedRevision) {
             moveHistoryPanel.clear();
-            for (const std::string &moveText: movesPlayed) {
+            for (const std::string &moveText: game.moveText()) {
                 moveHistoryPanel.addMove(moveText);
             }
-            lastRecordedMoveCount = movesPlayed.size();
+            lastRecordedRevision = game.revision();
         }
 
         moveHistoryPanel.drawPanel(window, layout);
