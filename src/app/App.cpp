@@ -227,7 +227,13 @@ int main() {
             inputHandler.legalCaptures()
         );
 
-        trayRenderer.drawTrays(window, layout);
+        // Each tray shows what its owner has captured: Black's tray is on top.
+        trayRenderer.drawTrays(
+            window,
+            layout,
+            game.capturedBy(chess::Color::BLACK),
+            game.capturedBy(chess::Color::WHITE)
+        );
 
         if (const auto &movesPlayed = inputHandler.movesPlayed();
             movesPlayed.size() != lastRecordedMoveCount) {

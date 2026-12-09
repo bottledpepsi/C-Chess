@@ -1,35 +1,13 @@
 #include "../../include/render/PieceRenderer.hpp"
 #include "../../include/render/BoardRenderer.hpp"
 #include "../../include/render/BoardConstants.hpp"
+#include "../../include/render/PieceTextureKey.hpp"
 #include "../../include/input/BoardCoords.hpp"
 #include <string>
 
 
 namespace {
     constexpr float SIZE_MODIFIER = 0.9f;
-
-    // Maps a chess::Piece to the AssetManager texture key used in App.cpp's pieceTextures table
-    std::string textureKeyFor(chess::Piece piece) {
-        const std::string colorPrefix =
-                piece.color() == chess::Color::WHITE ? "w_" : "b_";
-
-        switch (piece.type().internal()) {
-            case chess::PieceType::underlying::PAWN:
-                return colorPrefix + "pawn";
-            case chess::PieceType::underlying::KNIGHT:
-                return colorPrefix + "knight";
-            case chess::PieceType::underlying::BISHOP:
-                return colorPrefix + "bishop";
-            case chess::PieceType::underlying::ROOK:
-                return colorPrefix + "rook";
-            case chess::PieceType::underlying::QUEEN:
-                return colorPrefix + "queen";
-            case chess::PieceType::underlying::KING:
-                return colorPrefix + "king";
-            default:
-                return "";
-        }
-    }
 }
 
 PieceRenderer::PieceRenderer(
@@ -63,7 +41,7 @@ void PieceRenderer::drawPieces(sf::RenderWindow &window, const BoardLayout &layo
                 continue;
             }
 
-            const std::string textureKey = textureKeyFor(piece);
+            const std::string textureKey = pieceTextureKey(piece);
             if (textureKey.empty()) {
                 continue;
             }

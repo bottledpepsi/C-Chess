@@ -24,6 +24,9 @@ public:
     MoveOutcome tryMove(chess::Square from, chess::Square to,
                         std::optional<chess::PieceType> promotion = std::nullopt);
 
+    // Pieces `capturer` has taken so far, in the order they were taken.
+    std::vector<chess::Piece> capturedBy(chess::Color capturer) const;
+
     bool isOver() const;
 
     chess::GameResult result() const;
@@ -37,6 +40,7 @@ public:
 private:
     chess::Board board_;
     std::vector<chess::Move> moves_;        // kept alongside the text: undo and saving need the moves
+    std::vector<chess::Piece> captured_;    // per move: the piece it took, or Piece::NONE
     std::vector<std::string> moveText_;
     std::pair<chess::GameResultReason, chess::GameResult> result_ =
             {chess::GameResultReason::NONE, chess::GameResult::NONE};

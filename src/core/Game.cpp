@@ -14,6 +14,20 @@ namespace {
     }
 }
 
+namespace {
+    // The piece `move` takes, read before the move is made.
+    chess::Piece capturedPiece(const chess::Board &board, const chess::Move &move) {
+        if (!board.isCapture(move)) {
+            return chess::Piece::NONE;
+        }
+        if (move.typeOf() == chess::Move::ENPASSANT) {
+            // The taken pawn is not on the destination square.
+            return chess::Piece(chess::PieceType::PAWN, ~board.sideToMove());
+        }
+        return board.at(move.to());
+    }
+}
+
 const chess::Board &Game::board() const {
     return board_;
 }
@@ -84,10 +98,26 @@ MoveOutcome Game::tryMove(chess::Square from, chess::Square to,
     const bool capture = board_.isCapture(*chosen);
     moveText_.push_back(chess::uci::moveToSan(board_, *chosen));
     moves_.push_back(*chosen);
+    captured_.push_back(capturedPiece(board_, *chosen));
     board_.makeMove(*chosen);
     result_ = board_.isGameOver();
 
     return {MoveStatus::Played, capture};
+}
+
+std::vector<chess::Piece> Game::capturedBy(const chess::Color capturer) const {
+    std::vector<chess::Piece> pieces;
+
+    // The game starts from the standard position, so White made every
+    // even-numbered move (0, 2, 4, ...).
+    for (std::size_t ply = 0; ply < captured_.size(); ++ply) {
+        const chess::Color mover = ply % 2 == 0 ? chess::Color::WHITE : chess::Color::BLACK;
+        if (mover == capturer && captured_[ply] != chess::Piece::NONE) {
+            pieces.push_back(captured_[ply]);
+        }
+    }
+
+    return pieces;
 }
 
 bool Game::isOver() const {
