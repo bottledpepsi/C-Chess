@@ -1,7 +1,6 @@
 #include "../../include/core/Game.hpp"
 
 #include <algorithm>
-#include <cctype>
 
 namespace {
     // The library stores castling as "king takes own rook"; the player clicks
@@ -81,9 +80,10 @@ MoveOutcome Game::tryMove(chess::Square from, chess::Square to,
         chosen = &matches.front();
     }
 
-    // Everything below reads the board before the move is applied.
+    // SAN depends on the position, so it is built before the move is made.
     const bool capture = board_.isCapture(*chosen);
-    moveText_.push_back(describe(*chosen));
+    moveText_.push_back(chess::uci::moveToSan(board_, *chosen));
+    moves_.push_back(*chosen);
     board_.makeMove(*chosen);
     result_ = board_.isGameOver();
 
@@ -104,21 +104,4 @@ chess::GameResultReason Game::resultReason() const {
 
 const std::vector<std::string> &Game::moveText() const {
     return moveText_;
-}
-
-std::string Game::describe(const chess::Move &move) const {
-    std::string text = static_cast<std::string>(move.from()) +
-                       static_cast<std::string>(clickTarget(board_, move));
-
-    if (board_.isCapture(move)) {
-        text += "x";
-    }
-
-    if (move.typeOf() == chess::Move::PROMOTION) {
-        const char letter = static_cast<std::string>(move.promotionType())[0];
-        text += '=';
-        text += static_cast<char>(std::toupper(static_cast<unsigned char>(letter)));
-    }
-
-    return text;
 }

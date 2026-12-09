@@ -30,14 +30,14 @@ public:
 
     chess::GameResultReason resultReason() const;
 
-    // One entry per move played, e.g. "e2e4", "d4xe5", "a7a8=Q".
+    // One entry per move played in standard algebraic notation (SAN),
+    // e.g. "e4", "Nf3", "exd5", "O-O", "e8=Q+", "Qh5#".
     const std::vector<std::string> &moveText() const;
 
 private:
     chess::Board board_;
+    std::vector<chess::Move> moves_;        // kept alongside the text: undo and saving need the moves
     std::vector<std::string> moveText_;
     std::pair<chess::GameResultReason, chess::GameResult> result_ =
             {chess::GameResultReason::NONE, chess::GameResult::NONE};
-
-    std::string describe(const chess::Move &move) const;
 };
