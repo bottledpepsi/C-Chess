@@ -10,6 +10,7 @@
 #include "../../include/render/BoardLayout.hpp"
 #include "../../include/render/BoardRenderer.hpp"
 #include "../../include/render/PieceRenderer.hpp"
+#include "../../include/core/Game.hpp"
 #include "../../include/input/InputHandler.hpp"
 #include "../../include/render/PromotionRenderer.hpp"
 #include "../../include/render/GameOverRenderer.hpp"
@@ -28,14 +29,14 @@
 std::filesystem::path executablePath() {
 #if defined(__APPLE__)
     uint32_t size = 0;
-    _NSGetExecutablePath(nullptr, &size);   // asks how big the buffer must be
+    _NSGetExecutablePath(nullptr, &size); // asks how big the buffer must be
     std::string buffer(size, '\0');
     if (_NSGetExecutablePath(buffer.data(), &size) != 0) return {};
     return std::filesystem::canonical(buffer.c_str());
 #elif defined(_WIN32)
     wchar_t buffer[MAX_PATH];
     const DWORD length = GetModuleFileNameW(nullptr, buffer, MAX_PATH);
-    if (length == 0 || length == MAX_PATH) return {};   // failed or cut off
+    if (length == 0 || length == MAX_PATH) return {}; // failed or cut off
     return std::filesystem::path(buffer);
 #else
     std::error_code error;
@@ -158,13 +159,13 @@ int main() {
         );
     }
 
-    chess::Board board;
-    BoardRenderer boardRenderer(board, assets);
+    Game game;
+    BoardRenderer boardRenderer(game.board(), assets);
     TrayRenderer trayRenderer(assets);
     MoveHistoryPanel moveHistoryPanel(assets);
-    PieceRenderer pieceRenderer(board, assets);
+    PieceRenderer pieceRenderer(game.board(), assets);
     InputHandler inputHandler(
-        board,
+        game,
         window,
         gameView,
         assets.getSound("move"),

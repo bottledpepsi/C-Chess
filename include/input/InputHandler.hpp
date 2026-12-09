@@ -8,18 +8,19 @@
 #include <vector>
 
 #include "../chess/chess.hpp"
+#include "../core/Game.hpp"
 #include "../app/Config.hpp"
 #include "../render/BoardLayout.hpp"
 
 class InputHandler {
 public:
-    InputHandler(chess::Board &board,
-        sf::RenderWindow &window,
-        sf::View &gameView,
-        const sf::SoundBuffer &moveSoundBuffer,
-        const sf::SoundBuffer &captureSoundBuffer,
-        Config config
-        );
+    InputHandler(Game &game,
+                 sf::RenderWindow &window,
+                 sf::View &gameView,
+                 const sf::SoundBuffer &moveSoundBuffer,
+                 const sf::SoundBuffer &captureSoundBuffer,
+                 Config config
+    );
 
     void handleEvent(const sf::Event &event, const BoardLayout &layout);
 
@@ -48,7 +49,7 @@ public:
     const std::vector<std::string> &movesPlayed() const;
 
 private:
-    chess::Board &board_;
+    Game &game_;
     sf::RenderWindow &window_;
     sf::View &gameView_;
     Config config_;
@@ -57,7 +58,6 @@ private:
     sf::Sound captureSound_;
 
     std::optional<chess::Square> selected_;
-    chess::Movelist candidateMoves_;
     bool fullscreen_ = false;
 
     std::vector<chess::Square> legalDestinations_;
@@ -65,15 +65,6 @@ private:
     bool awaitingPromotion_ = false;
     chess::Square promotionFrom_;
     chess::Square promotionTo_;
-
-    std::pair<chess::GameResultReason, chess::GameResult> gameOverState_ =
-            {chess::GameResultReason::NONE, chess::GameResult::NONE};
-
-    std::vector<std::string> movesPlayed_;
-
-    void refreshGameOverState();
-
-    void recordMove(const chess::Move &move);
 
     void handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &layout);
 
@@ -83,5 +74,7 @@ private:
 
     void clearSelection();
 
-    void playMoveSound(const chess::Move &move);
+    void playMoveSound(bool capture);
+
+    void selectSquare(chess::Square square);
 };

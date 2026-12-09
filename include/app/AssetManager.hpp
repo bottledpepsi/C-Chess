@@ -26,7 +26,7 @@ public:
     bool loadSound(
         const std::string &name,
         const std::filesystem::path &path
-        );
+    );
 
     sf::SoundBuffer &getSound(const std::string &name);
 

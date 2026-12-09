@@ -57,7 +57,7 @@ unsigned int AssetManager::sharpCharacterSize(
 bool AssetManager::loadSound(
     const std::string &name,
     const std::filesystem::path &path
-    ) {
+) {
     sf::SoundBuffer buffer;
 
     if (!buffer.loadFromFile(path))

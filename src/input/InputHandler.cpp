@@ -1,68 +1,32 @@
 #include "../../include/input/InputHandler.hpp"
 #include "../../include/input/BoardCoords.hpp"
 
-#include <cctype>
-
-namespace {
-    chess::Square clickTarget(const chess::Board &board, const chess::Move &move) {
-        if (move.typeOf() != chess::Move::CASTLING) {
-            return move.to();
-        }
-        const bool kingSide = move.to() > move.from();
-        return chess::Square::castling_king_square(kingSide, board.sideToMove());
-    }
-}
-
-InputHandler::InputHandler(chess::Board &board,
-    sf::RenderWindow &window,
-    sf::View &gameView,
-    const sf::SoundBuffer &moveSoundBuffer,
-    const sf::SoundBuffer &captureSoundBuffer,
-    Config config
-    )
-    : board_(board),
+InputHandler::InputHandler(Game &game,
+                           sf::RenderWindow &window,
+                           sf::View &gameView,
+                           const sf::SoundBuffer &moveSoundBuffer,
+                           const sf::SoundBuffer &captureSoundBuffer,
+                           Config config
+)
+    : game_(game),
       window_(window),
       gameView_(gameView),
       config_(config),
       moveSound_(moveSoundBuffer),
       captureSound_(captureSoundBuffer),
       fullscreen_(config.startFullscreen) {
-
 }
 
-void InputHandler::playMoveSound(const chess::Move &move) {
-    const bool isCapture = board_.isCapture(move);
-
-    if (isCapture) {
+void InputHandler::playMoveSound(const bool capture) {
+    if (capture) {
         captureSound_.play();
     } else {
         moveSound_.play();
     }
 }
 
-void InputHandler::recordMove(const chess::Move &move) {
-    // Plain from-to algebraic form (e.g. "e2e4"). Captured squares are
-    // read from the board before the move is applied, so call this
-    // before board_.makeMove().
-    const bool isCapture = board_.isCapture(move);
-
-    std::string text = static_cast<std::string>(move.from()) + static_cast<std::string>(move.to());
-
-    if (isCapture) {
-        text += "x";
-    }
-
-    if (move.typeOf() == chess::Move::PROMOTION) {
-        const char promotionLetter = static_cast<std::string>(move.promotionType())[0];
-        text += '=';
-        text += static_cast<char>(std::toupper(static_cast<unsigned char>(promotionLetter)));
-    }
-
-    movesPlayed_.push_back(text);
-}
-
 const std::vector<std::string> &InputHandler::movesPlayed() const {
-    return movesPlayed_;
+    return game_.moveText();
 }
 
 void InputHandler::handleEvent(const sf::Event &event, const BoardLayout &layout) {
@@ -96,7 +60,7 @@ std::vector<chess::Square> InputHandler::legalCaptures() const {
     std::vector<chess::Square> captures;
 
     for (const chess::Square &sq: legalDestinations_) {
-        if (board_.at(sq) != chess::Piece::NONE) {
+        if (game_.board().at(sq) != chess::Piece::NONE) {
             captures.push_back(sq);
         }
     }
@@ -113,27 +77,23 @@ chess::Square InputHandler::promotionSquare() const {
 }
 
 chess::Color InputHandler::promotionColor() const {
-    return board_.at(promotionFrom_).color();
+    return game_.board().at(promotionFrom_).color();
 }
 
 const chess::Board &InputHandler::board() const {
-    return board_;
+    return game_.board();
 }
 
 bool InputHandler::isGameOver() const {
-    return gameOverState_.second != chess::GameResult::NONE;
+    return game_.isOver();
 }
 
 chess::GameResult InputHandler::gameResult() const {
-    return gameOverState_.second;
+    return game_.result();
 }
 
 chess::GameResultReason InputHandler::gameResultReason() const {
-    return gameOverState_.first;
-}
-
-void InputHandler::refreshGameOverState() {
-    gameOverState_ = board_.isGameOver();
+    return game_.resultReason();
 }
 
 void InputHandler::choosePromotion(chess::PieceType type) {
@@ -141,19 +101,16 @@ void InputHandler::choosePromotion(chess::PieceType type) {
         return;
     }
 
-    for (const chess::Move &move: candidateMoves_) {
-        if (move.from() == promotionFrom_ &&
-            move.to() == promotionTo_ &&
-            move.typeOf() == chess::Move::PROMOTION &&
-            move.promotionType() == type) {
-            playMoveSound(move);
-            recordMove(move);
-            board_.makeMove(move);
-            refreshGameOverState();
-            clearSelection();
-            return;
-        }
+    const MoveOutcome outcome = game_.tryMove(promotionFrom_, promotionTo_, type);
+    if (outcome.status == MoveStatus::Played) {
+        playMoveSound(outcome.capture);
+        clearSelection();
     }
+}
+
+void InputHandler::selectSquare(const chess::Square square) {
+    selected_ = square;
+    legalDestinations_ = game_.legalTargets(square);
 }
 
 void InputHandler::handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &layout) {
@@ -174,26 +131,13 @@ void InputHandler::handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &la
     }
 
     if (!selected_.has_value()) {
-        const chess::Piece piece = board_.at(clicked);
+        const chess::Piece piece = game_.board().at(clicked);
 
-        if (piece == chess::Piece::NONE || piece.color() != board_.sideToMove()) {
+        if (piece == chess::Piece::NONE || piece.color() != game_.board().sideToMove()) {
             return;
         }
 
-        chess::Movelist allLegalMoves;
-        chess::movegen::legalmoves(allLegalMoves, board_);
-
-        candidateMoves_.clear();
-        legalDestinations_.clear();
-
-        for (const chess::Move &move: allLegalMoves) {
-            if (move.from() == clicked) {
-                candidateMoves_.add(move);
-                legalDestinations_.push_back(clickTarget(board_, move));
-            }
-        }
-
-        selected_ = clicked;
+        selectSquare(clicked);
         return;
     }
 
@@ -202,22 +146,9 @@ void InputHandler::handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &la
         return;
     }
 
-    const chess::Piece clickedPiece = board_.at(clicked);
-    if (clickedPiece != chess::Piece::NONE && clickedPiece.color() == board_.sideToMove()) {
-        chess::Movelist allLegalMoves;
-        chess::movegen::legalmoves(allLegalMoves, board_);
-
-        candidateMoves_.clear();
-        legalDestinations_.clear();
-
-        for (const chess::Move &move: allLegalMoves) {
-            if (move.from() == clicked) {
-                candidateMoves_.add(move);
-                legalDestinations_.push_back(clickTarget(board_, move));
-            }
-        }
-
-        selected_ = clicked;
+    const chess::Piece clickedPiece = game_.board().at(clicked);
+    if (clickedPiece != chess::Piece::NONE && clickedPiece.color() == game_.board().sideToMove()) {
+        selectSquare(clicked);
         return;
     }
 
@@ -225,31 +156,22 @@ void InputHandler::handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &la
 }
 
 void InputHandler::attemptMove(chess::Square from, chess::Square to) {
-    std::vector<const chess::Move *> matches;
+    const MoveOutcome outcome = game_.tryMove(from, to);
 
-    for (const chess::Move &move: candidateMoves_) {
-        if (move.from() == from && clickTarget(board_, move) == to) {
-            matches.push_back(&move);
-        }
+    switch (outcome.status) {
+        case MoveStatus::Illegal:
+            clearSelection();
+            break;
+        case MoveStatus::NeedsPromotion:
+            awaitingPromotion_ = true;
+            promotionFrom_ = from;
+            promotionTo_ = to;
+            break;
+        case MoveStatus::Played:
+            playMoveSound(outcome.capture);
+            clearSelection();
+            break;
     }
-
-    if (matches.empty()) {
-        clearSelection();
-        return;
-    }
-
-    if (matches.size() == 1) {
-        playMoveSound(*matches.front());
-        recordMove(*matches.front());
-        board_.makeMove(*matches.front());
-        refreshGameOverState();
-        clearSelection();
-        return;
-    }
-
-    awaitingPromotion_ = true;
-    promotionFrom_ = from;
-    promotionTo_ = to;
 }
 
 void InputHandler::handleKeyPress(sf::Keyboard::Key key) {
@@ -285,7 +207,6 @@ void InputHandler::handleKeyPress(sf::Keyboard::Key key) {
 
 void InputHandler::clearSelection() {
     selected_.reset();
-    candidateMoves_.clear();
     legalDestinations_.clear();
     awaitingPromotion_ = false;
     promotionFrom_ = chess::Square::NO_SQ;

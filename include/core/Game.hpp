@@ -1,0 +1,43 @@
+#pragma once
+
+// Game rules and state. Deliberately free of SFML so it can be unit tested:
+// this folder may include chess.hpp and the standard library only.
+
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../chess/chess.hpp"
+#include "MoveOutcome.hpp"
+
+class Game {
+public:
+    const chess::Board &board() const;
+
+    // Squares the player should click to move the piece on `from`.
+    // Castling is reported as the king's destination (g1/c1), not the rook.
+    std::vector<chess::Square> legalTargets(chess::Square from) const;
+
+    // Plays the move from -> to (as clicked). Promotions return
+    // NeedsPromotion until `promotion` is supplied.
+    MoveOutcome tryMove(chess::Square from, chess::Square to,
+                        std::optional<chess::PieceType> promotion = std::nullopt);
+
+    bool isOver() const;
+
+    chess::GameResult result() const;
+
+    chess::GameResultReason resultReason() const;
+
+    // One entry per move played, e.g. "e2e4", "d4xe5", "a7a8=Q".
+    const std::vector<std::string> &moveText() const;
+
+private:
+    chess::Board board_;
+    std::vector<std::string> moveText_;
+    std::pair<chess::GameResultReason, chess::GameResult> result_ =
+            {chess::GameResultReason::NONE, chess::GameResult::NONE};
+
+    std::string describe(const chess::Move &move) const;
+};
