@@ -24,6 +24,10 @@ public:
 
     void clear();
 
+    // Mouse-wheel scrolling. `wheelDelta` is SFML's value (positive = up).
+    // Does nothing unless `boardLocalPos` is over the panel.
+    void handleScroll(float wheelDelta, sf::Vector2f boardLocalPos, const BoardLayout &layout);
+
     void drawPanel(
         sf::RenderWindow &window,
         const BoardLayout &layout
@@ -35,4 +39,11 @@ private:
     sf::RectangleShape rowHighlight;
     sf::Text label;
     std::vector<std::string> moves;
+
+    // Index of the first row (a white + black move pair) that is visible.
+    std::size_t scrollRow = 0;
+    // Furthest the panel can scroll; recomputed on every draw.
+    std::size_t maxScrollRow = 0;
+    // True while the view sits at the bottom, so new moves stay in view.
+    bool followLatest = true;
 };

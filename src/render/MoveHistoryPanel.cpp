@@ -1,6 +1,8 @@
 #include "../../include/render/MoveHistoryPanel.hpp"
 #include "../../include/app/AssetManager.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 
 MoveHistoryPanel::MoveHistoryPanel(
@@ -18,6 +20,26 @@ void MoveHistoryPanel::addMove(const std::string &moveText) {
 
 void MoveHistoryPanel::clear() {
     moves.clear();
+}
+
+void MoveHistoryPanel::handleScroll(
+    const float wheelDelta,
+    const sf::Vector2f boardLocalPos,
+    const BoardLayout &layout
+) {
+    const sf::FloatRect panelBounds(layout.panelPosition, {layout.panelWidth, layout.panelHeight});
+    if (!panelBounds.contains(boardLocalPos)) {
+        return;
+    }
+
+    // One wheel notch moves three rows; wheel up shows earlier moves.
+    const int rows = static_cast<int>(std::lround(-wheelDelta * 3.f));
+    const long target = std::clamp(
+        static_cast<long>(scrollRow) + rows, 0L, static_cast<long>(maxScrollRow)
+    );
+
+    scrollRow = static_cast<std::size_t>(target);
+    followLatest = scrollRow >= maxScrollRow;
 }
 
 void MoveHistoryPanel::drawPanel(
@@ -42,8 +64,24 @@ void MoveHistoryPanel::drawPanel(
 
     const std::size_t rowCount = (moves.size() + 1) / 2;
 
-    for (std::size_t row = 0; row < rowCount; ++row) {
-        const float rowY = layout.panelPosition.y + padding + static_cast<float>(row) * rowHeight;
+    // Only whole rows that fit inside the panel are drawn.
+    const float usableHeight = layout.panelHeight - 2.f * padding;
+    const std::size_t visibleRows =
+            rowHeight > 0.f && usableHeight > rowHeight
+                ? static_cast<std::size_t>(usableHeight / rowHeight)
+                : 1;
+
+    maxScrollRow = rowCount > visibleRows ? rowCount - visibleRows : 0;
+    if (followLatest) {
+        scrollRow = maxScrollRow;
+    }
+    scrollRow = std::min(scrollRow, maxScrollRow);
+
+    const std::size_t lastRow = std::min(rowCount, scrollRow + visibleRows);
+
+    for (std::size_t row = scrollRow; row < lastRow; ++row) {
+        const float rowY = layout.panelPosition.y + padding +
+                           static_cast<float>(row - scrollRow) * rowHeight;
 
         if (row % 2 == 1) {
             rowHighlight.setSize({layout.panelWidth, rowHeight});

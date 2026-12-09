@@ -187,6 +187,14 @@ int main() {
 
             inputHandler.handleEvent(*event, layout);
 
+            if (const auto *wheel = event->getIf<sf::Event::MouseWheelScrolled>()) {
+                moveHistoryPanel.handleScroll(
+                    wheel->delta,
+                    window.mapPixelToCoords(wheel->position, gameView),
+                    layout
+                );
+            }
+
             if (const auto *mouseButtonPressed = event->getIf<sf::Event::MouseButtonPressed>()) {
                 if (mouseButtonPressed->button == sf::Mouse::Button::Left) {
                     const sf::Vector2f boardLocalPos =
