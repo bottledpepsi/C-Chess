@@ -17,7 +17,7 @@ struct Config {
     std::string boardTheme = "white_green";
 
     // Shown as the link at the bottom of the main menu.
-    std::string websiteUrl = "https://github.com/bottledpepsi";
+    std::string websiteUrl = "https://bottledpepsi.github.io";
 
     // Rewrites the board_theme line of the config file (adding it if missing),
     // leaving everything else as it was. Returns false if the file could
