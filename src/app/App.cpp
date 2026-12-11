@@ -8,7 +8,9 @@
 #include "../../include/app/Config.hpp"
 #include "../../include/render/BoardConstants.hpp"
 #include "../../include/render/BoardLayout.hpp"
+#include "../../include/ui/ActionBar.hpp"
 #include "../../include/ui/MenuScreen.hpp"
+#include "../../include/ui/Overlays.hpp"
 #include "../../include/ui/TimeControlScreen.hpp"
 #include "../../include/render/BoardRenderer.hpp"
 #include "../../include/render/PieceRenderer.hpp"
@@ -165,12 +167,20 @@ int main() {
         config
     );
     PromotionRenderer promotionRenderer(assets, inputHandler);
-    GameOverRenderer gameOverRenderer(assets, inputHandler);
+    GameOverRenderer gameOverRenderer(assets, game);
+    ActionBar actionBar(assets);
+    Overlays overlays(assets);
 
     window.setVerticalSyncEnabled(true);
 
     enum class Screen { Menu, TimeControl, Playing };
     Screen screen = Screen::Menu;
+
+    // At most one dialog is open at a time; while it is, the game ignores
+    // the board, history and buttons behind it.
+    enum class Modal { None, ConfirmResign, ConfirmDrawOffer, ConfirmDrawAccept, GameMenu };
+    Modal modal = Modal::None;
+    auto sideName = [](chess::Color c) { return c == chess::Color::WHITE ? "White" : "Black"; };
     MenuScreen menuScreen(assets);
     TimeControlScreen timeControlScreen(assets);
 
@@ -230,17 +240,103 @@ int main() {
                 } else if (timeAction == TimeControlScreen::Action::Start) {
                     game.newGame();
                     inputHandler.cancelSelection();
+                    gameOverRenderer.reset();
+                    modal = Modal::None;
                     screen = Screen::Playing;
                 }
                 continue;
             }
 
             // ---- Playing ------------------------------------------------
-            // M returns to the main menu (the Menu button replaces this later).
-            if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
-                if (key->code == sf::Keyboard::Key::M) {
-                    screen = Screen::Menu;
+            if (event->is<sf::Event::Closed>()) {
+                window.close();
+                continue;
+            }
+
+            // A dialog is open: it gets every click, and Escape closes it.
+            if (modal != Modal::None) {
+                if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
+                    if (key->code == sf::Keyboard::Key::Escape) {
+                        modal = Modal::None;
+                    } else if (key->code == sf::Keyboard::Key::F11) {
+                        inputHandler.toggleFullscreen();
+                    }
+                } else if (const auto *click = event->getIf<sf::Event::MouseButtonPressed>()) {
+                    if (click->button == sf::Mouse::Button::Left) {
+                        const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
+                        if (modal == Modal::GameMenu) {
+                            const auto hit = overlays.hitGameMenu(pos, layout, windowSize);
+                            if (hit == Overlays::MenuHit::MainMenu) {
+                                screen = Screen::Menu;
+                                modal = Modal::None;
+                            } else if (hit == Overlays::MenuHit::Resume) {
+                                modal = Modal::None;
+                            }
+                        } else {
+                            const auto hit = overlays.hitConfirm(pos, windowSize);
+                            if (hit == Overlays::ConfirmHit::Cancel) {
+                                modal = Modal::None;
+                            } else if (hit == Overlays::ConfirmHit::Confirm) {
+                                if (modal == Modal::ConfirmResign) {
+                                    game.resign(game.board().sideToMove());
+                                    inputHandler.cancelSelection();
+                                    modal = Modal::None;
+                                } else if (modal == Modal::ConfirmDrawOffer) {
+                                    modal = Modal::ConfirmDrawAccept;
+                                } else {
+                                    game.agreeDraw();
+                                    inputHandler.cancelSelection();
+                                    modal = Modal::None;
+                                }
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+
+            // The game-over screen takes the mouse until it is dismissed.
+            if (gameOverRenderer.visible()) {
+                if (const auto *click = event->getIf<sf::Event::MouseButtonPressed>()) {
+                    if (click->button == sf::Mouse::Button::Left) {
+                        const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
+                        switch (gameOverRenderer.hitTest(pos, layout)) {
+                            case GameOverRenderer::Action::Rematch:
+                                game.newGame();
+                                inputHandler.cancelSelection();
+                                gameOverRenderer.reset();
+                                break;
+                            case GameOverRenderer::Action::Review:
+                                gameOverRenderer.dismiss();
+                                break;
+                            case GameOverRenderer::Action::MainMenu:
+                                screen = Screen::Menu;
+                                break;
+                            case GameOverRenderer::Action::None:
+                                break;
+                        }
+                    }
                     continue;
+                }
+            }
+
+            // The buttons in the top tray.
+            if (const auto *click = event->getIf<sf::Event::MouseButtonPressed>()) {
+                if (click->button == sf::Mouse::Button::Left) {
+                    const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
+                    switch (actionBar.hitTest(pos, layout, !game.isOver())) {
+                        case ActionBar::Action::Resign:
+                            modal = Modal::ConfirmResign;
+                            continue;
+                        case ActionBar::Action::OfferDraw:
+                            modal = Modal::ConfirmDrawOffer;
+                            continue;
+                        case ActionBar::Action::Menu:
+                            modal = Modal::GameMenu;
+                            continue;
+                        case ActionBar::Action::None:
+                            break;
+                    }
                 }
             }
 
@@ -326,7 +422,37 @@ int main() {
 
         promotionRenderer.drawPromotion(window, layout);
 
-        gameOverRenderer.drawGameOver(window, layout);
+        const sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window), gameView);
+
+        actionBar.draw(window, layout, mouse, !game.isOver());
+
+        gameOverRenderer.drawGameOver(window, layout, mouse);
+
+        switch (modal) {
+            case Modal::ConfirmResign:
+                overlays.drawConfirm(window, window.getSize(), mouse, "Are you sure?",
+                                     std::string(sideName(game.board().sideToMove())) +
+                                     " resigns, and the game is lost.",
+                                     "Cancel", "Resign");
+                break;
+            case Modal::ConfirmDrawOffer:
+                overlays.drawConfirm(window, window.getSize(), mouse, "Are you sure?",
+                                     std::string(sideName(game.board().sideToMove())) +
+                                     " offers a draw to " + sideName(~game.board().sideToMove()) + ".",
+                                     "Cancel", "Offer Draw");
+                break;
+            case Modal::ConfirmDrawAccept:
+                overlays.drawConfirm(window, window.getSize(), mouse, "Draw offered",
+                                     std::string(sideName(~game.board().sideToMove())) +
+                                     ", do you accept a draw?",
+                                     "Decline", "Accept");
+                break;
+            case Modal::GameMenu:
+                overlays.drawGameMenu(window, layout, window.getSize(), mouse, "Main Menu");
+                break;
+            case Modal::None:
+                break;
+        }
 
         window.display();
     }

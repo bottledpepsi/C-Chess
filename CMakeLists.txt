@@ -30,6 +30,10 @@ add_executable(C_Chess MACOSX_BUNDLE
         include/ui/MenuScreen.hpp
         src/ui/TimeControlScreen.cpp
         include/ui/TimeControlScreen.hpp
+        src/ui/ActionBar.cpp
+        include/ui/ActionBar.hpp
+        src/ui/Overlays.cpp
+        include/ui/Overlays.hpp
         src/app/App.cpp
         src/render/BoardRenderer.cpp
         include/render/BoardRenderer.hpp

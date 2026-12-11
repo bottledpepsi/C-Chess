@@ -117,6 +117,8 @@ void Game::newGame() {
     captured_.clear();
     moveText_.clear();
     result_ = {chess::GameResultReason::NONE, chess::GameResult::NONE};
+    forcedEnding_.reset();
+    forcedWinner_.reset();
     reviewPly_.reset();
     ++revision_;
 }
@@ -133,6 +135,8 @@ bool Game::undo() {
     // A finished game becomes playable again; recomputing also covers the
     // rare case where the earlier position was itself a draw by repetition.
     result_ = board_.isGameOver();
+    forcedEnding_.reset();
+    forcedWinner_.reset();
     reviewPly_.reset();
     ++revision_;
     return true;
@@ -198,7 +202,60 @@ std::vector<chess::Piece> Game::capturedBy(const chess::Color capturer) const {
 }
 
 bool Game::isOver() const {
-    return result_.second != chess::GameResult::NONE;
+    return forcedEnding_.has_value() || result_.second != chess::GameResult::NONE;
+}
+
+Ending Game::ending() const {
+    if (forcedEnding_) {
+        return *forcedEnding_;
+    }
+    switch (result_.first) {
+        case chess::GameResultReason::CHECKMATE:
+            return Ending::Checkmate;
+        case chess::GameResultReason::STALEMATE:
+            return Ending::Stalemate;
+        case chess::GameResultReason::INSUFFICIENT_MATERIAL:
+            return Ending::InsufficientMaterial;
+        case chess::GameResultReason::THREEFOLD_REPETITION:
+            return Ending::ThreefoldRepetition;
+        case chess::GameResultReason::FIFTY_MOVE_RULE:
+            return Ending::FiftyMoveRule;
+        default:
+            return Ending::None;
+    }
+}
+
+std::optional<chess::Color> Game::winner() const {
+    if (forcedEnding_) {
+        return forcedWinner_;
+    }
+    if (result_.first == chess::GameResultReason::CHECKMATE) {
+        // The side to move is the one that has been mated.
+        return ~board_.sideToMove();
+    }
+    return std::nullopt;
+}
+
+bool Game::resign(chess::Color loser) {
+    if (isOver()) {
+        return false;
+    }
+    forcedEnding_ = Ending::Resignation;
+    forcedWinner_ = ~loser;
+    reviewPly_.reset();
+    ++revision_;
+    return true;
+}
+
+bool Game::agreeDraw() {
+    if (isOver()) {
+        return false;
+    }
+    forcedEnding_ = Ending::DrawAgreement;
+    forcedWinner_.reset();
+    reviewPly_.reset();
+    ++revision_;
+    return true;
 }
 
 chess::GameResult Game::result() const {

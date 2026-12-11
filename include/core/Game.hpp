@@ -12,6 +12,21 @@
 #include "../chess/chess.hpp"
 #include "MoveOutcome.hpp"
 
+// How a finished game ended. The first six come from the board itself; the
+// rest are decided by the players or the clock.
+enum class Ending {
+    None,
+    Checkmate,
+    Stalemate,
+    InsufficientMaterial,
+    ThreefoldRepetition,
+    FiftyMoveRule,
+    Resignation,
+    DrawAgreement,
+    Timeout,           // a player ran out of time and the opponent could still mate
+    TimeoutDraw        // a player ran out of time but the opponent cannot mate
+};
+
 class Game {
 public:
     const chess::Board &board() const;
@@ -63,6 +78,18 @@ public:
 
     chess::GameResultReason resultReason() const;
 
+    // How the game ended (Ending::None while it is still going).
+    Ending ending() const;
+
+    // The winner of a finished game; std::nullopt for a draw or an unfinished game.
+    std::optional<chess::Color> winner() const;
+
+    // `loser` gives up. Does nothing if the game is already over.
+    bool resign(chess::Color loser);
+
+    // Both players agree to a draw. Does nothing if the game is already over.
+    bool agreeDraw();
+
     // One entry per move played in standard algebraic notation (SAN),
     // e.g. "e4", "Nf3", "exd5", "O-O", "e8=Q+", "Qh5#".
     const std::vector<std::string> &moveText() const;
@@ -75,6 +102,10 @@ private:
     std::vector<chess::Move> moves_;        // kept alongside the text: undo and saving need the moves
     std::vector<chess::Piece> captured_;    // per move: the piece it took, or Piece::NONE
     std::vector<std::string> moveText_;
+    // Set when the game is ended by a player (resignation, agreed draw)
+    // rather than by the position on the board.
+    std::optional<Ending> forcedEnding_;
+    std::optional<chess::Color> forcedWinner_;
     std::pair<chess::GameResultReason, chess::GameResult> result_ =
             {chess::GameResultReason::NONE, chess::GameResult::NONE};
 };
