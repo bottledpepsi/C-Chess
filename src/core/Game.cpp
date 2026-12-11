@@ -32,6 +32,62 @@ namespace {
     }
 }
 
+bool hasMatingMaterial(const chess::Board &board, chess::Color color) {
+    using chess::PieceType;
+    const chess::Color other = ~color;
+
+    if (board.pieces(PieceType::PAWN, color) || board.pieces(PieceType::ROOK, color) ||
+        board.pieces(PieceType::QUEEN, color)) {
+        return true;
+    }
+
+    const int knights = board.pieces(PieceType::KNIGHT, color).count();
+    const chess::Bitboard bishops = board.pieces(PieceType::BISHOP, color);
+    const int bishopCount = bishops.count();
+
+    if (knights == 0 && bishopCount == 0) {
+        return false;  // bare king
+    }
+
+    const bool otherHasPieces = board.pieces(PieceType::PAWN, other) ||
+                                board.pieces(PieceType::KNIGHT, other) ||
+                                board.pieces(PieceType::BISHOP, other) ||
+                                board.pieces(PieceType::ROOK, other) ||
+                                board.pieces(PieceType::QUEEN, other);
+
+    if (knights == 1 && bishopCount == 0) {
+        // A lone knight can only help mate a king that is not alone.
+        return otherHasPieces;
+    }
+
+    if (knights == 0) {
+        // Bishops all on one colour cannot mate unless the opponent has
+        // pawns, knights, or a bishop on the other colour to block with.
+        chess::Bitboard copy = bishops;
+        bool anyLight = false, anyDark = false;
+        while (copy) {
+            const chess::Square sq(copy.pop());
+            (sq.is_light() ? anyLight : anyDark) = true;
+        }
+        if (anyLight && anyDark) {
+            return true;  // two bishops on opposite colours can mate
+        }
+        if (board.pieces(PieceType::PAWN, other) || board.pieces(PieceType::KNIGHT, other)) {
+            return true;
+        }
+        chess::Bitboard otherBishops = board.pieces(PieceType::BISHOP, other);
+        while (otherBishops) {
+            const chess::Square sq(otherBishops.pop());
+            if (sq.is_light() != anyLight) {
+                return true;  // opponent bishop on the opposite colour
+            }
+        }
+        return false;
+    }
+
+    return true;  // two or more knights, or a knight with a bishop, and so on
+}
+
 const chess::Board &Game::board() const {
     return board_;
 }
@@ -297,6 +353,23 @@ bool Game::resign(chess::Color loser) {
     }
     forcedEnding_ = Ending::Resignation;
     forcedWinner_ = ~loser;
+    reviewPly_.reset();
+    ++revision_;
+    return true;
+}
+
+bool Game::endOnTime(chess::Color flagged) {
+    if (isOver()) {
+        return false;
+    }
+    const chess::Color other = ~flagged;
+    if (hasMatingMaterial(board_, other)) {
+        forcedEnding_ = Ending::Timeout;
+        forcedWinner_ = other;
+    } else {
+        forcedEnding_ = Ending::TimeoutDraw;
+        forcedWinner_.reset();
+    }
     reviewPly_.reset();
     ++revision_;
     return true;

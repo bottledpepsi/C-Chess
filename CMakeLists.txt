@@ -25,6 +25,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         src/core/TimeControl.cpp
         src/core/SaveGame.cpp
         src/core/Pgn.cpp
+        src/core/Clock.cpp
+        include/core/Clock.hpp
         include/core/Pgn.hpp
         include/core/SaveGame.hpp
         include/core/TimeControl.hpp
@@ -66,6 +68,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         include/render/GameOverRenderer.hpp
         src/render/TrayRenderer.cpp
         include/render/TrayRenderer.hpp
+        src/render/ClockRenderer.cpp
+        include/render/ClockRenderer.hpp
         src/render/MoveHistoryPanel.cpp
         include/render/MoveHistoryPanel.hpp
 )

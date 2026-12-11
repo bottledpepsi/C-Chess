@@ -1,6 +1,7 @@
 #include <SFML/Graphics.hpp>
 
 #include <iostream>
+#include <optional>
 #include <vector>
 #include <utility>
 #include <string>
@@ -15,8 +16,10 @@
 #include "../../include/ui/Toast.hpp"
 #include "../../include/ui/TimeControlScreen.hpp"
 #include "../../include/render/BoardRenderer.hpp"
+#include "../../include/render/ClockRenderer.hpp"
 #include "../../include/render/PieceRenderer.hpp"
 #include "../../include/core/Game.hpp"
+#include "../../include/core/Clock.hpp"
 #include "../../include/core/Pgn.hpp"
 #include "../../include/core/SaveGame.hpp"
 #include "../../include/core/TimeControl.hpp"
@@ -176,6 +179,7 @@ int main() {
     ActionBar actionBar(assets);
     Overlays overlays(assets);
     Toast toast(assets);
+    ClockRenderer clockRenderer(assets);
 
     window.setVerticalSyncEnabled(true);
 
@@ -193,6 +197,9 @@ int main() {
 
     // ---- Saved game ------------------------------------------------------
     std::string activeTimeControl = "none";
+    std::optional<Clock> clock;          // empty for an untimed game
+    std::size_t lastClockPly = 0;
+    sf::Clock wallClock;
     bool saveExists = false;
     bool confirmReplaceSave = false;   // "start a new game over your saved one?"
 
@@ -232,10 +239,25 @@ int main() {
         SavedGame save;
         save.moves = game.uciMoves();
         save.timeControl = activeTimeControl;
+        if (clock) {
+            save.whiteMs = clock->remaining(chess::Color::WHITE);
+            save.blackMs = clock->remaining(chess::Color::BLACK);
+        }
         writeSave(save);
         saveExists = true;
     };
     std::size_t lastSavedRevision = game.revision();
+
+    // Begins a fresh game with the chosen time control.
+    auto startNewGame = [&]() {
+        game.newGame();
+        inputHandler.cancelSelection();
+        gameOverRenderer.reset();
+        modal = Modal::None;
+        const TimeControl *tc = findTimeControl(activeTimeControl);
+        clock = tc ? Clock::fromTimeControl(*tc) : std::nullopt;
+        lastClockPly = 0;
+    };
     refreshSaveCard();
 
     std::size_t lastRecordedRevision = game.revision();
@@ -309,6 +331,14 @@ int main() {
                     const bool loaded = readSave(save) == ReadResult::Ok && game.loadMoves(save.moves);
                     if (loaded) {
                         activeTimeControl = findTimeControl(save.timeControl) ? save.timeControl : "none";
+                        clock = Clock::fromTimeControl(*findTimeControl(activeTimeControl));
+                        if (clock) {
+                            if (save.whiteMs >= 0 && save.blackMs >= 0) {
+                                clock->setTimes(save.whiteMs, save.blackMs);
+                            }
+                            clock->setActive(game.board().sideToMove());
+                        }
+                        lastClockPly = game.plyCount();
                         inputHandler.cancelSelection();
                         gameOverRenderer.reset();
                         modal = Modal::None;
@@ -332,10 +362,7 @@ int main() {
                     screen = Screen::Menu;
                 } else if (timeAction == TimeControlScreen::Action::Start) {
                     activeTimeControl = timeControlScreen.selected().key;
-                    game.newGame();
-                    inputHandler.cancelSelection();
-                    gameOverRenderer.reset();
-                    modal = Modal::None;
+                    startNewGame();
                     menuScreen.setNotice("");
                     screen = Screen::Playing;
                 }
@@ -400,9 +427,7 @@ int main() {
                         const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
                         switch (gameOverRenderer.hitTest(pos, layout)) {
                             case GameOverRenderer::Action::Rematch:
-                                game.newGame();
-                                inputHandler.cancelSelection();
-                                gameOverRenderer.reset();
+                                startNewGame();   // same time control as before
                                 break;
                             case GameOverRenderer::Action::Review:
                                 gameOverRenderer.dismiss();
@@ -452,6 +477,16 @@ int main() {
                 }
             }
 
+            if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
+                if (key->code == sf::Keyboard::Key::N) {
+                    startNewGame();
+                    continue;
+                }
+                if (key->code == sf::Keyboard::Key::U && clock) {
+                    continue;   // no takebacks in a timed game
+                }
+            }
+
             inputHandler.handleEvent(*event, layout);
 
             if (const auto *wheel = event->getIf<sf::Event::MouseWheelScrolled>()) {
@@ -482,6 +517,30 @@ int main() {
         }
 
         layout = BoardLayout::compute(window.getSize(), inputHandler.boardFlipped());
+
+        // The clock: hand over after each move, run while play is live, and
+        // end the game when a side flags. It keeps running while you review
+        // earlier positions; dialogs and game over pause it.
+        if (clock && screen != Screen::Playing) {
+            clock->stop();   // on a menu: nobody is charged for the time away
+        }
+        if (clock && screen == Screen::Playing) {
+            const std::size_t ply = game.plyCount();
+            if (ply == lastClockPly + 1) {
+                clock->switchSide();
+            }
+            lastClockPly = ply;
+
+            if (modal == Modal::None && !game.isOver()) {
+                clock->tick(wallClock.getElapsedTime().asMilliseconds());
+                if (const auto flagged = clock->flagged()) {
+                    game.endOnTime(*flagged);
+                    inputHandler.cancelSelection();
+                }
+            } else {
+                clock->stop();
+            }
+        }
 
         // Autosave after every change to the game.
         if (screen == Screen::Playing && game.revision() != lastSavedRevision) {
@@ -526,6 +585,10 @@ int main() {
             game.capturedBy(~bottomOwner),
             game.capturedBy(bottomOwner)
         );
+
+        if (clock) {
+            clockRenderer.draw(window, layout, *clock, bottomOwner);
+        }
 
         // Rebuilt on any change (new move, undo, new game), not just a
         // different move count.

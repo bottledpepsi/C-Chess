@@ -27,6 +27,12 @@ enum class Ending {
     TimeoutDraw        // a player ran out of time but the opponent cannot mate
 };
 
+// True if `color` could still deliver checkmate in `board` with the
+// material on it. Used to decide whether running out of time loses the game
+// or only draws it: a flag fall against a bare king, or a lone minor piece,
+// is a draw.
+bool hasMatingMaterial(const chess::Board &board, chess::Color color);
+
 class Game {
 public:
     const chess::Board &board() const;
@@ -98,6 +104,11 @@ public:
 
     // Both players agree to a draw. Does nothing if the game is already over.
     bool agreeDraw();
+
+    // `flagged` ran out of time. The opponent wins if they still have
+    // material to mate with, otherwise the game is drawn. Does nothing if the
+    // game is already over.
+    bool endOnTime(chess::Color flagged);
 
     // One entry per move played in standard algebraic notation (SAN),
     // e.g. "e4", "Nf3", "exd5", "O-O", "e8=Q+", "Qh5#".
