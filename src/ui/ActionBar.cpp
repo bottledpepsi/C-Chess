@@ -20,9 +20,10 @@ ActionBar::ActionBar(AssetManager &assets)
     : assets_(assets) {
     // Left to right, as in the Python game (its analysis button comes later).
     entries_ = {
-        {Action::Resign, "Resign", 62.f, sf::Color(140, 85, 45), true},
-        {Action::OfferDraw, "Offer Draw", 92.f, sf::Color(110, 100, 55), true},
-        {Action::Menu, "Menu", 76.f, sf::Color::Transparent, false},
+        {Action::Resign, "Resign", 62.f, sf::Color(140, 85, 45), Needs::ActiveGame},
+        {Action::OfferDraw, "Offer Draw", 92.f, sf::Color(110, 100, 55), Needs::ActiveGame},
+        {Action::ExportPgn, "Export PGN", 76.f, sf::Color::Transparent, Needs::Moves},
+        {Action::Menu, "Menu", 76.f, sf::Color::Transparent, Needs::Nothing},
     };
 }
 
@@ -41,9 +42,17 @@ sf::FloatRect ActionBar::rectFor(std::size_t index, const BoardLayout &layout) c
     return {};
 }
 
-ActionBar::Action ActionBar::hitTest(sf::Vector2f mouse, const BoardLayout &layout, bool gameActive) const {
+bool ActionBar::enabled(const Entry &entry, State state) {
+    switch (entry.needs) {
+        case Needs::ActiveGame: return state.gameActive;
+        case Needs::Moves: return state.hasMoves;
+        default: return true;
+    }
+}
+
+ActionBar::Action ActionBar::hitTest(sf::Vector2f mouse, const BoardLayout &layout, State state) const {
     for (std::size_t i = 0; i < entries_.size(); ++i) {
-        if (entries_[i].needsActiveGame && !gameActive) {
+        if (!enabled(entries_[i], state)) {
             continue;
         }
         if (rectFor(i, layout).contains(mouse)) {
@@ -53,17 +62,17 @@ ActionBar::Action ActionBar::hitTest(sf::Vector2f mouse, const BoardLayout &layo
     return Action::None;
 }
 
-void ActionBar::draw(sf::RenderTarget &target, const BoardLayout &layout, sf::Vector2f mouse, bool gameActive) {
+void ActionBar::draw(sf::RenderTarget &target, const BoardLayout &layout, sf::Vector2f mouse, State state) {
     const sf::Font &font = assets_.getFont("DejaVuSans");
 
     for (std::size_t i = 0; i < entries_.size(); ++i) {
         const Entry &entry = entries_[i];
         const sf::FloatRect rect = rectFor(i, layout);
-        const bool enabled = !entry.needsActiveGame || gameActive;
-        const bool hot = enabled && rect.contains(mouse);
+        const bool isEnabled = enabled(entry, state);
+        const bool hot = isEnabled && rect.contains(mouse);
 
         sf::Color fill, border, text;
-        if (!enabled) {
+        if (!isEnabled) {
             fill = sf::Color(36, 36, 36);
             border = sf::Color(52, 52, 52);
             text = sf::Color(90, 90, 90);

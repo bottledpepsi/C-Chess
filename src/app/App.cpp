@@ -1,5 +1,6 @@
 #include <SFML/Graphics.hpp>
 
+#include <iostream>
 #include <vector>
 #include <utility>
 #include <string>
@@ -11,10 +12,12 @@
 #include "../../include/ui/ActionBar.hpp"
 #include "../../include/ui/MenuScreen.hpp"
 #include "../../include/ui/Overlays.hpp"
+#include "../../include/ui/Toast.hpp"
 #include "../../include/ui/TimeControlScreen.hpp"
 #include "../../include/render/BoardRenderer.hpp"
 #include "../../include/render/PieceRenderer.hpp"
 #include "../../include/core/Game.hpp"
+#include "../../include/core/Pgn.hpp"
 #include "../../include/core/SaveGame.hpp"
 #include "../../include/core/TimeControl.hpp"
 #include "../../include/input/InputHandler.hpp"
@@ -172,6 +175,7 @@ int main() {
     GameOverRenderer gameOverRenderer(assets, game);
     ActionBar actionBar(assets);
     Overlays overlays(assets);
+    Toast toast(assets);
 
     window.setVerticalSyncEnabled(true);
 
@@ -420,13 +424,25 @@ int main() {
             if (const auto *click = event->getIf<sf::Event::MouseButtonPressed>()) {
                 if (click->button == sf::Mouse::Button::Left) {
                     const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
-                    switch (actionBar.hitTest(pos, layout, !game.isOver())) {
+                    switch (actionBar.hitTest(pos, layout, {!game.isOver(), game.plyCount() > 0})) {
                         case ActionBar::Action::Resign:
                             modal = Modal::ConfirmResign;
                             continue;
                         case ActionBar::Action::OfferDraw:
                             modal = Modal::ConfirmDrawOffer;
                             continue;
+                        case ActionBar::Action::ExportPgn: {
+                            PgnInfo info;
+                            info.date = todayPgnDate();
+                            info.timeControl = activeTimeControl;
+                            if (const auto path = writePgnFile(buildPgn(game, info))) {
+                                toast.show("PGN saved: " + path->filename().string());
+                                std::cout << "PGN written to " << path->string() << std::endl;
+                            } else {
+                                toast.show("Could not save the PGN file");
+                            }
+                            continue;
+                        }
                         case ActionBar::Action::Menu:
                             modal = Modal::GameMenu;
                             continue;
@@ -531,7 +547,9 @@ int main() {
 
         const sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window), gameView);
 
-        actionBar.draw(window, layout, mouse, !game.isOver());
+        actionBar.draw(window, layout, mouse, {!game.isOver(), game.plyCount() > 0});
+
+        toast.draw(window, layout);
 
         gameOverRenderer.drawGameOver(window, layout, mouse);
 

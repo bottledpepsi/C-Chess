@@ -15,24 +15,34 @@ public:
         None,
         Resign,
         OfferDraw,
+        ExportPgn,
         Menu
     };
 
     explicit ActionBar(AssetManager &assets);
 
-    // `enabled` greys out the buttons that make no sense once the game is over.
-    void draw(sf::RenderTarget &target, const BoardLayout &layout, sf::Vector2f mouse, bool gameActive);
+    // What the buttons need to know to grey themselves out.
+    struct State {
+        bool gameActive;   // false once the game has ended
+        bool hasMoves;     // false before the first move
+    };
 
-    Action hitTest(sf::Vector2f mouse, const BoardLayout &layout, bool gameActive) const;
+    void draw(sf::RenderTarget &target, const BoardLayout &layout, sf::Vector2f mouse, State state);
+
+    Action hitTest(sf::Vector2f mouse, const BoardLayout &layout, State state) const;
 
 private:
+    enum class Needs { Nothing, ActiveGame, Moves };
+
     struct Entry {
         Action action;
         const char *label;
         float width;         // design pixels
         sf::Color accent;    // fill and border tint; transparent = plain grey button
-        bool needsActiveGame;
+        Needs needs;
     };
+
+    static bool enabled(const Entry &entry, State state);
 
     AssetManager &assets_;
     std::vector<Entry> entries_;

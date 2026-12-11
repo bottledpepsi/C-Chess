@@ -24,6 +24,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         include/core/MoveOutcome.hpp
         src/core/TimeControl.cpp
         src/core/SaveGame.cpp
+        src/core/Pgn.cpp
+        include/core/Pgn.hpp
         include/core/SaveGame.hpp
         include/core/TimeControl.hpp
         src/ui/Widgets.cpp
@@ -36,6 +38,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         include/ui/ActionBar.hpp
         src/ui/Overlays.cpp
         include/ui/Overlays.hpp
+        src/ui/Toast.cpp
+        include/ui/Toast.hpp
         src/app/App.cpp
         src/render/BoardRenderer.cpp
         include/render/BoardRenderer.hpp
