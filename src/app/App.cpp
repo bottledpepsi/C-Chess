@@ -15,6 +15,8 @@
 #include "../../include/render/BoardRenderer.hpp"
 #include "../../include/render/PieceRenderer.hpp"
 #include "../../include/core/Game.hpp"
+#include "../../include/core/SaveGame.hpp"
+#include "../../include/core/TimeControl.hpp"
 #include "../../include/input/InputHandler.hpp"
 #include "../../include/render/PromotionRenderer.hpp"
 #include "../../include/render/GameOverRenderer.hpp"
@@ -181,8 +183,56 @@ int main() {
     enum class Modal { None, ConfirmResign, ConfirmDrawOffer, ConfirmDrawAccept, GameMenu };
     Modal modal = Modal::None;
     auto sideName = [](chess::Color c) { return c == chess::Color::WHITE ? "White" : "Black"; };
+
     MenuScreen menuScreen(assets);
     TimeControlScreen timeControlScreen(assets);
+
+    // ---- Saved game ------------------------------------------------------
+    std::string activeTimeControl = "none";
+    bool saveExists = false;
+    bool confirmReplaceSave = false;   // "start a new game over your saved one?"
+
+    auto describeSave = [](const SavedGame &save) {
+        const std::size_t plies = save.moves.size();
+        const TimeControl *tc = findTimeControl(save.timeControl);
+        return std::to_string(plies) + (plies == 1 ? " move" : " moves") + "  -  " +
+               (tc ? tc->label : std::string("No clock"));
+    };
+
+    auto refreshSaveCard = [&]() {
+        SavedGame save;
+        switch (readSave(save)) {
+            case ReadResult::Missing:
+                saveExists = false;
+                menuScreen.setSave(false, true, "");
+                break;
+            case ReadResult::Ok:
+                saveExists = true;
+                menuScreen.setSave(true, true, describeSave(save));
+                break;
+            case ReadResult::Unreadable:
+                saveExists = true;
+                menuScreen.setSave(true, false, "This save file could not be read");
+                break;
+        }
+    };
+
+    // Writes the current game to disk, or removes the save once there is
+    // nothing worth resuming (no moves yet, or the game has ended).
+    auto persist = [&]() {
+        if (game.isOver() || game.plyCount() == 0) {
+            deleteSave();
+            saveExists = false;
+            return;
+        }
+        SavedGame save;
+        save.moves = game.uciMoves();
+        save.timeControl = activeTimeControl;
+        writeSave(save);
+        saveExists = true;
+    };
+    std::size_t lastSavedRevision = game.revision();
+    refreshSaveCard();
 
     std::size_t lastRecordedRevision = game.revision();
     moveHistoryPanel.setMoves(game.moveText());
@@ -209,6 +259,27 @@ int main() {
                     }
                 }
 
+                // "Replace your saved game?" gets all input while it is open.
+                if (confirmReplaceSave) {
+                    if (const auto *click = event->getIf<sf::Event::MouseButtonPressed>()) {
+                        if (click->button == sf::Mouse::Button::Left) {
+                            const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
+                            const auto hit = overlays.hitConfirm(pos, windowSize);
+                            if (hit == Overlays::ConfirmHit::Cancel) {
+                                confirmReplaceSave = false;
+                            } else if (hit == Overlays::ConfirmHit::Confirm) {
+                                confirmReplaceSave = false;
+                                screen = Screen::TimeControl;   // the old save goes when the new game begins
+                            }
+                        }
+                    } else if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
+                        if (key->code == sf::Keyboard::Key::Escape) {
+                            confirmReplaceSave = false;
+                        }
+                    }
+                    continue;
+                }
+
                 MenuScreen::Action menuAction = MenuScreen::Action::None;
                 TimeControlScreen::Action timeAction = TimeControlScreen::Action::None;
 
@@ -229,8 +300,26 @@ int main() {
                     }
                 }
 
-                if (menuAction == MenuScreen::Action::PlayFriend) {
-                    screen = Screen::TimeControl;
+                if (menuAction == MenuScreen::Action::Resume) {
+                    SavedGame save;
+                    const bool loaded = readSave(save) == ReadResult::Ok && game.loadMoves(save.moves);
+                    if (loaded) {
+                        activeTimeControl = findTimeControl(save.timeControl) ? save.timeControl : "none";
+                        inputHandler.cancelSelection();
+                        gameOverRenderer.reset();
+                        modal = Modal::None;
+                        menuScreen.setNotice("");
+                        screen = Screen::Playing;
+                    } else {
+                        menuScreen.setNotice("That saved game could not be read.");
+                        refreshSaveCard();
+                    }
+                } else if (menuAction == MenuScreen::Action::PlayFriend) {
+                    if (saveExists) {
+                        confirmReplaceSave = true;
+                    } else {
+                        screen = Screen::TimeControl;
+                    }
                 } else if (menuAction == MenuScreen::Action::Quit) {
                     window.close();
                 }
@@ -238,10 +327,12 @@ int main() {
                 if (timeAction == TimeControlScreen::Action::Back) {
                     screen = Screen::Menu;
                 } else if (timeAction == TimeControlScreen::Action::Start) {
+                    activeTimeControl = timeControlScreen.selected().key;
                     game.newGame();
                     inputHandler.cancelSelection();
                     gameOverRenderer.reset();
                     modal = Modal::None;
+                    menuScreen.setNotice("");
                     screen = Screen::Playing;
                 }
                 continue;
@@ -249,6 +340,7 @@ int main() {
 
             // ---- Playing ------------------------------------------------
             if (event->is<sf::Event::Closed>()) {
+                persist();
                 window.close();
                 continue;
             }
@@ -267,6 +359,8 @@ int main() {
                         if (modal == Modal::GameMenu) {
                             const auto hit = overlays.hitGameMenu(pos, layout, windowSize);
                             if (hit == Overlays::MenuHit::MainMenu) {
+                                persist();
+                                refreshSaveCard();
                                 screen = Screen::Menu;
                                 modal = Modal::None;
                             } else if (hit == Overlays::MenuHit::Resume) {
@@ -310,6 +404,8 @@ int main() {
                                 gameOverRenderer.dismiss();
                                 break;
                             case GameOverRenderer::Action::MainMenu:
+                                persist();          // a finished game leaves no save
+                                refreshSaveCard();
                                 screen = Screen::Menu;
                                 break;
                             case GameOverRenderer::Action::None:
@@ -371,6 +467,12 @@ int main() {
 
         layout = BoardLayout::compute(window.getSize(), inputHandler.boardFlipped());
 
+        // Autosave after every change to the game.
+        if (screen == Screen::Playing && game.revision() != lastSavedRevision) {
+            lastSavedRevision = game.revision();
+            persist();
+        }
+
         if (screen != Screen::Playing) {
             window.clear(theme::MENU_BG);
             const sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window), gameView);
@@ -378,6 +480,11 @@ int main() {
                 menuScreen.draw(window, mouse, window.getSize());
             } else {
                 timeControlScreen.draw(window, mouse, window.getSize());
+            }
+            if (confirmReplaceSave) {
+                overlays.drawConfirm(window, window.getSize(), mouse, "Saved game found",
+                                     "Starting a new game will replace your saved game.",
+                                     "Cancel", "New Game");
             }
             window.display();
             continue;
@@ -448,7 +555,7 @@ int main() {
                                      "Decline", "Accept");
                 break;
             case Modal::GameMenu:
-                overlays.drawGameMenu(window, layout, window.getSize(), mouse, "Main Menu");
+                overlays.drawGameMenu(window, layout, window.getSize(), mouse, "Save & Quit");
                 break;
             case Modal::None:
                 break;

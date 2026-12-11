@@ -6,11 +6,26 @@
 
 MenuScreen::MenuScreen(AssetManager &assets)
     : assets_(assets) {
-    items_ = {
-        {Action::PlayFriend, "Play a Friend", "Two players, one board", true},
-        {Action::None, "Play the Computer", "Coming soon", false},
-        {Action::Quit, "Quit", "Close the game", true},
-    };
+    rebuild(false, true, "");
+}
+
+void MenuScreen::rebuild(bool hasSave, bool readable, const std::string &detail) {
+    items_.clear();
+    if (hasSave) {
+        items_.push_back({Action::Resume, "Resume Game", detail, readable});
+    }
+    items_.push_back({Action::PlayFriend, "Play a Friend", "Two players, one board", true});
+    items_.push_back({Action::None, "Play the Computer", "Coming soon", false});
+    items_.push_back({Action::Quit, "Quit", "Close the game", true});
+    focus_ = -1;
+}
+
+void MenuScreen::setSave(bool exists, bool readable, const std::string &detail) {
+    rebuild(exists, readable, detail);
+}
+
+void MenuScreen::setNotice(const std::string &notice) {
+    notice_ = notice;
 }
 
 sf::FloatRect MenuScreen::cardRect(std::size_t index, sf::Vector2u windowSize) const {
@@ -90,6 +105,11 @@ void MenuScreen::draw(sf::RenderTarget &target, sf::Vector2f mouse, sf::Vector2u
             square.setFillColor(light ? sf::Color(238, 238, 210) : theme::MENU_ACCENT);
             target.draw(square);
         }
+    }
+
+    if (!notice_.empty()) {
+        draw::text(target, font, notice_, draw::fontSize(14.f, scale), sf::Color(220, 140, 120),
+                   {cx, 178.f * scale}, draw::Anchor::Center);
     }
 
     for (std::size_t i = 0; i < items_.size(); ++i) {

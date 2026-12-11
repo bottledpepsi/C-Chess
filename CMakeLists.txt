@@ -23,6 +23,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         include/core/Game.hpp
         include/core/MoveOutcome.hpp
         src/core/TimeControl.cpp
+        src/core/SaveGame.cpp
+        include/core/SaveGame.hpp
         include/core/TimeControl.hpp
         src/ui/Widgets.cpp
         include/ui/Widgets.hpp

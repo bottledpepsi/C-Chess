@@ -78,6 +78,15 @@ public:
 
     chess::GameResultReason resultReason() const;
 
+    // The moves played so far in UCI form ("e2e4", "e7e8q"; castling as the
+    // king's move, "e1g1"). This is what gets saved.
+    std::vector<std::string> uciMoves() const;
+
+    // Replaces the game with the one made by playing `uci` from the start.
+    // Returns false, leaving the game untouched, if any entry is malformed or
+    // illegal in its position, or comes after the game has already ended.
+    bool loadMoves(const std::vector<std::string> &uci);
+
     // How the game ended (Ending::None while it is still going).
     Ending ending() const;
 

@@ -205,6 +205,61 @@ bool Game::isOver() const {
     return forcedEnding_.has_value() || result_.second != chess::GameResult::NONE;
 }
 
+std::vector<std::string> Game::uciMoves() const {
+    std::vector<std::string> out;
+    out.reserve(moves_.size());
+    for (const chess::Move &move: moves_) {
+        out.push_back(chess::uci::moveToUci(move));
+    }
+    return out;
+}
+
+bool Game::loadMoves(const std::vector<std::string> &uci) {
+    auto squareFrom = [](const std::string &text, std::size_t at) -> std::optional<chess::Square> {
+        const char file = text[at], rank = text[at + 1];
+        if (file < 'a' || file > 'h' || rank < '1' || rank > '8') {
+            return std::nullopt;
+        }
+        return chess::Square(chess::File(file - 'a'), chess::Rank(rank - '1'));
+    };
+
+    Game loaded;
+    for (const std::string &text: uci) {
+        if (text.size() != 4 && text.size() != 5) {
+            return false;
+        }
+        const auto from = squareFrom(text, 0);
+        const auto to = squareFrom(text, 2);
+        if (!from || !to) {
+            return false;
+        }
+
+        std::optional<chess::PieceType> promotion;
+        if (text.size() == 5) {
+            switch (text[4]) {
+                case 'q': promotion = chess::PieceType::QUEEN; break;
+                case 'r': promotion = chess::PieceType::ROOK; break;
+                case 'b': promotion = chess::PieceType::BISHOP; break;
+                case 'n': promotion = chess::PieceType::KNIGHT; break;
+                default: return false;
+            }
+        }
+
+        if (loaded.tryMove(*from, *to, promotion).status != MoveStatus::Played) {
+            return false;
+        }
+        // A promotion letter on a move that is not a promotion is malformed.
+        if (promotion.has_value() && loaded.moves_.back().typeOf() != chess::Move::PROMOTION) {
+            return false;
+        }
+    }
+
+    const std::size_t revision = revision_;
+    *this = std::move(loaded);
+    revision_ = revision + 1;
+    return true;
+}
+
 Ending Game::ending() const {
     if (forcedEnding_) {
         return *forcedEnding_;
