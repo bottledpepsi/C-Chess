@@ -31,6 +31,25 @@ public:
     // Takes back the last move. Returns false if there is none.
     bool undo();
 
+    // ---- Review: looking back at earlier positions -------------------------
+    // While reviewing, displayBoard() shows the position after `reviewPly()`
+    // moves and no moves can be played. Setting a ply at or past the number
+    // of moves played (or std::nullopt) returns to the live game.
+    std::size_t plyCount() const;
+
+    std::optional<std::size_t> reviewPly() const;
+
+    bool isReviewing() const;
+
+    void setReviewPly(std::optional<std::size_t> ply);
+
+    // The position to draw: the live board, or the reviewed one.
+    const chess::Board &displayBoard() const;
+
+    // From/to squares of the move leading to the displayed position. Castling
+    // is reported as the king's own move (e1 -> g1).
+    std::optional<std::pair<chess::Square, chess::Square>> displayedLastMove() const;
+
     // Increases whenever the position or move list changes, so callers can
     // tell when to refresh anything built from them.
     std::size_t revision() const;
@@ -51,6 +70,8 @@ public:
 private:
     chess::Board board_;
     std::size_t revision_ = 0;
+    std::optional<std::size_t> reviewPly_;
+    chess::Board reviewBoard_;
     std::vector<chess::Move> moves_;        // kept alongside the text: undo and saving need the moves
     std::vector<chess::Piece> captured_;    // per move: the piece it took, or Piece::NONE
     std::vector<std::string> moveText_;

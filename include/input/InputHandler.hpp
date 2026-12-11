@@ -48,6 +48,10 @@ public:
 
     const std::vector<std::string> &movesPlayed() const;
 
+    // Drops the selected piece and any promotion prompt (used when the
+    // position on screen changes under the player, e.g. entering review).
+    void cancelSelection();
+
     // True while the board is shown from Black's side (toggled with F).
     bool boardFlipped() const;
 
@@ -77,6 +81,8 @@ private:
     void attemptMove(chess::Square from, chess::Square to);
 
     void clearSelection();
+
+    void stepReview(sf::Keyboard::Key key);
 
     void playMoveSound(bool capture);
 

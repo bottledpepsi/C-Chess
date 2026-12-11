@@ -16,6 +16,7 @@
 #include "../../include/render/GameOverRenderer.hpp"
 #include "../../include/render/TrayRenderer.hpp"
 #include "../../include/render/MoveHistoryPanel.hpp"
+#include "../../include/render/Theme.hpp"
 
 
 #if defined(__APPLE__)
@@ -136,18 +137,7 @@ int main() {
 
     updateView(window, gameView);
 
-    // Margins (in pixels) kept around the board within the space between
-    // the two trays; the board itself scales to fill whatever is left.
-    constexpr float BOARD_SIDE_MARGIN = 40.f;
-    constexpr float BOARD_VERTICAL_MARGIN = 20.f;
-
-    BoardLayout layout = BoardLayout::compute(
-        window.getSize(),
-        TrayRenderer::TRAY_HEIGHT,
-        BOARD_SIDE_MARGIN,
-        BOARD_VERTICAL_MARGIN,
-        MoveHistoryPanel::PANEL_WIDTH
-    );
+    BoardLayout layout = BoardLayout::compute(window.getSize());
 
     if (config.startFullscreen) {
         window.create(
@@ -160,10 +150,10 @@ int main() {
     }
 
     Game game;
-    BoardRenderer boardRenderer(game.board(), assets);
+    BoardRenderer boardRenderer(game, assets, config.boardTheme);
     TrayRenderer trayRenderer(assets);
     MoveHistoryPanel moveHistoryPanel(assets);
-    PieceRenderer pieceRenderer(game.board(), assets);
+    PieceRenderer pieceRenderer(game, assets);
     InputHandler inputHandler(
         game,
         window,
@@ -178,6 +168,7 @@ int main() {
     window.setVerticalSyncEnabled(true);
 
     std::size_t lastRecordedRevision = game.revision();
+    moveHistoryPanel.setMoves(game.moveText());
 
     while (window.isOpen()) {
         while (const std::optional event = window.pollEvent()) {
@@ -200,25 +191,23 @@ int main() {
                     const sf::Vector2f boardLocalPos =
                             window.mapPixelToCoords(mouseButtonPressed->position, gameView);
                     promotionRenderer.handleClick(boardLocalPos);
+
+                    // Clicking a move in the history reviews that position.
+                    const MoveHistoryPanel::Hit hit = moveHistoryPanel.hitTest(boardLocalPos);
+                    if (hit.kind == MoveHistoryPanel::Hit::Kind::Live) {
+                        game.setReviewPly(std::nullopt);
+                        inputHandler.cancelSelection();
+                    } else if (hit.kind == MoveHistoryPanel::Hit::Kind::Ply) {
+                        game.setReviewPly(hit.ply);
+                        inputHandler.cancelSelection();
+                    }
                 }
             }
         }
 
-        layout = BoardLayout::compute(
-            window.getSize(),
-            TrayRenderer::TRAY_HEIGHT,
-            BOARD_SIDE_MARGIN,
-            BOARD_VERTICAL_MARGIN,
-            MoveHistoryPanel::PANEL_WIDTH,
-            inputHandler.boardFlipped()
-        );
+        layout = BoardLayout::compute(window.getSize(), inputHandler.boardFlipped());
 
-        const float pixelScale = layout.squareSize / BoardConstants::REFERENCE_SQUARE_SIZE;
-        boardRenderer.pixelScale = pixelScale;
-        trayRenderer.pixelScale = pixelScale;
-        moveHistoryPanel.pixelScale = pixelScale;
-
-        window.clear();
+        window.clear(theme::BG);
 
         boardRenderer.drawBoard(
             window,
@@ -234,6 +223,7 @@ int main() {
         trayRenderer.drawTrays(
             window,
             layout,
+            ~bottomOwner,
             game.capturedBy(~bottomOwner),
             game.capturedBy(bottomOwner)
         );
@@ -241,14 +231,16 @@ int main() {
         // Rebuilt on any change (new move, undo, new game), not just a
         // different move count.
         if (game.revision() != lastRecordedRevision) {
-            moveHistoryPanel.clear();
-            for (const std::string &moveText: game.moveText()) {
-                moveHistoryPanel.addMove(moveText);
-            }
+            moveHistoryPanel.setMoves(game.moveText());
             lastRecordedRevision = game.revision();
         }
 
-        moveHistoryPanel.drawPanel(window, layout);
+        moveHistoryPanel.drawPanel(
+            window,
+            layout,
+            game.reviewPly(),
+            window.mapPixelToCoords(sf::Mouse::getPosition(window), gameView)
+        );
 
         pieceRenderer.drawPieces(window, layout);
 

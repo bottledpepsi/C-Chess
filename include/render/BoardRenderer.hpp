@@ -2,19 +2,22 @@
 
 #include <SFML/Graphics.hpp>
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 #include "../app/AssetManager.hpp"
 #include "../chess/chess.hpp"
+#include "../core/Game.hpp"
 #include "BoardLayout.hpp"
+#include "Theme.hpp"
 
 
 class BoardRenderer {
 public:
-    float pixelScale = 1.0f;
-
     BoardRenderer(
-        const chess::Board &board,
-        AssetManager &assetManager
+        const Game &game,
+        AssetManager &assetManager,
+        const std::string &boardTheme = "white_green"
     );
 
     void drawBoard(
@@ -26,10 +29,11 @@ public:
     );
 
 private:
-    const chess::Board &board;
+    void drawLabels(sf::RenderWindow &window, const BoardLayout &layout);
+
+    const Game &game;
     AssetManager &assets;
-    sf::RectangleShape square;
-    sf::Text notation;
+    theme::BoardColours colours;
 
     sf::CircleShape DestinationDot;
     sf::CircleShape captureRing;

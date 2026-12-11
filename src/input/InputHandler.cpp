@@ -114,7 +114,7 @@ void InputHandler::selectSquare(const chess::Square square) {
 }
 
 void InputHandler::handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &layout) {
-    if (isGameOver()) {
+    if (isGameOver() || game_.isReviewing()) {
         return;
     }
 
@@ -174,6 +174,10 @@ void InputHandler::attemptMove(chess::Square from, chess::Square to) {
     }
 }
 
+void InputHandler::cancelSelection() {
+    clearSelection();
+}
+
 bool InputHandler::boardFlipped() const {
     return boardFlipped_;
 }
@@ -187,6 +191,13 @@ void InputHandler::handleKeyPress(sf::Keyboard::Key key) {
         case sf::Keyboard::Key::U:
             game_.undo();
             clearSelection();
+            return;
+        case sf::Keyboard::Key::Left:
+        case sf::Keyboard::Key::Right:
+        case sf::Keyboard::Key::Home:
+        case sf::Keyboard::Key::End:
+        case sf::Keyboard::Key::Escape:
+            stepReview(key);
             return;
         case sf::Keyboard::Key::F:
             boardFlipped_ = !boardFlipped_;
@@ -221,6 +232,36 @@ void InputHandler::handleKeyPress(sf::Keyboard::Key key) {
     }
 
     window_.setVerticalSyncEnabled(true);
+}
+
+// Arrow keys walk through the game; End or Escape returns to the live position.
+void InputHandler::stepReview(const sf::Keyboard::Key key) {
+    const std::size_t total = game_.plyCount();
+    const std::size_t current = game_.reviewPly().value_or(total);
+
+    std::optional<std::size_t> target;
+
+    switch (key) {
+        case sf::Keyboard::Key::Left:
+            target = current > 0 ? current - 1 : 0;
+            break;
+        case sf::Keyboard::Key::Right:
+            target = current + 1;
+            break;
+        case sf::Keyboard::Key::Home:
+            target = 0;
+            break;
+        default:
+            target = std::nullopt; // End / Escape
+            break;
+    }
+
+    if (total == 0) {
+        return;
+    }
+
+    game_.setReviewPly(target);
+    clearSelection();
 }
 
 void InputHandler::clearSelection() {

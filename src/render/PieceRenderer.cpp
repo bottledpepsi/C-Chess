@@ -7,18 +7,19 @@
 
 
 namespace {
-    constexpr float SIZE_MODIFIER = 0.9f;
+    constexpr float SIZE_MODIFIER = 0.88f;
 }
 
 PieceRenderer::PieceRenderer(
-    const chess::Board &board,
+    const Game &game,
     AssetManager &assetManager
 )
-    : board(board),
+    : game(game),
       assets(assetManager) {
 }
 
 void PieceRenderer::drawPieces(sf::RenderWindow &window, const BoardLayout &layout) {
+    const chess::Board &board = game.displayBoard();
     const float squareSize = layout.squareSize;
 
     for (int screenRank = 0; screenRank < BoardConstants::BOARD_SIZE; ++screenRank) {

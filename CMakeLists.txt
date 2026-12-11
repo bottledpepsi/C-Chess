@@ -39,6 +39,9 @@ add_executable(C_Chess MACOSX_BUNDLE
         include/render/PieceRenderer.hpp
         include/render/BoardConstants.hpp
         include/render/PieceTextureKey.hpp
+        include/render/Theme.hpp
+        src/render/Draw.cpp
+        include/render/Draw.hpp
         src/render/PromotionRenderer.cpp
         include/render/PromotionRenderer.hpp
         src/render/GameOverRenderer.cpp

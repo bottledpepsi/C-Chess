@@ -5,12 +5,16 @@
 namespace {
     // The library stores castling as "king takes own rook"; the player clicks
     // the king's destination square instead.
-    chess::Square clickTarget(const chess::Board &board, const chess::Move &move) {
+    chess::Square clickTargetFor(const chess::Move &move, const chess::Color mover) {
         if (move.typeOf() != chess::Move::CASTLING) {
             return move.to();
         }
         const bool kingSide = move.to() > move.from();
-        return chess::Square::castling_king_square(kingSide, board.sideToMove());
+        return chess::Square::castling_king_square(kingSide, mover);
+    }
+
+    chess::Square clickTarget(const chess::Board &board, const chess::Move &move) {
+        return clickTargetFor(move, board.sideToMove());
     }
 }
 
@@ -34,7 +38,7 @@ const chess::Board &Game::board() const {
 
 std::vector<chess::Square> Game::legalTargets(chess::Square from) const {
     std::vector<chess::Square> targets;
-    if (isOver()) {
+    if (isOver() || isReviewing()) {
         return targets;
     }
 
@@ -57,7 +61,7 @@ std::vector<chess::Square> Game::legalTargets(chess::Square from) const {
 
 MoveOutcome Game::tryMove(chess::Square from, chess::Square to,
                           std::optional<chess::PieceType> promotion) {
-    if (isOver()) {
+    if (isOver() || isReviewing()) {
         return {};
     }
 
@@ -102,6 +106,7 @@ MoveOutcome Game::tryMove(chess::Square from, chess::Square to,
     board_.makeMove(*chosen);
     result_ = board_.isGameOver();
     ++revision_;
+    reviewPly_.reset();
 
     return {MoveStatus::Played, capture};
 }
@@ -112,6 +117,7 @@ void Game::newGame() {
     captured_.clear();
     moveText_.clear();
     result_ = {chess::GameResultReason::NONE, chess::GameResult::NONE};
+    reviewPly_.reset();
     ++revision_;
 }
 
@@ -127,8 +133,49 @@ bool Game::undo() {
     // A finished game becomes playable again; recomputing also covers the
     // rare case where the earlier position was itself a draw by repetition.
     result_ = board_.isGameOver();
+    reviewPly_.reset();
     ++revision_;
     return true;
+}
+
+std::size_t Game::plyCount() const {
+    return moves_.size();
+}
+
+std::optional<std::size_t> Game::reviewPly() const {
+    return reviewPly_;
+}
+
+bool Game::isReviewing() const {
+    return reviewPly_.has_value();
+}
+
+void Game::setReviewPly(const std::optional<std::size_t> ply) {
+    if (!ply.has_value() || *ply >= moves_.size()) {
+        reviewPly_.reset();
+        return;
+    }
+
+    reviewPly_ = *ply;
+    reviewBoard_ = chess::Board();
+    for (std::size_t i = 0; i < *ply; ++i) {
+        reviewBoard_.makeMove(moves_[i]);
+    }
+}
+
+const chess::Board &Game::displayBoard() const {
+    return reviewPly_.has_value() ? reviewBoard_ : board_;
+}
+
+std::optional<std::pair<chess::Square, chess::Square>> Game::displayedLastMove() const {
+    const std::size_t ply = reviewPly_.value_or(moves_.size());
+    if (ply == 0) {
+        return std::nullopt;
+    }
+
+    const chess::Move &move = moves_[ply - 1];
+    const chess::Color mover = (ply - 1) % 2 == 0 ? chess::Color::WHITE : chess::Color::BLACK;
+    return std::make_pair(move.from(), clickTargetFor(move, mover));
 }
 
 std::size_t Game::revision() const {

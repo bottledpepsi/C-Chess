@@ -1,7 +1,10 @@
 #pragma once
 
 #include <SFML/Graphics.hpp>
+#include <cstddef>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../app/AssetManager.hpp"
@@ -9,41 +12,40 @@
 
 class MoveHistoryPanel {
 public:
-    static constexpr float PANEL_WIDTH = 300.f;
-    static constexpr sf::Color PANEL_COLOUR{38, 38, 38};
-    static constexpr sf::Color ROW_ALT_COLOUR{46, 46, 46};
-    static constexpr sf::Color TEXT_COLOUR{230, 230, 230};
-    static constexpr float ROW_HEIGHT = 28.f;
-    static constexpr float PADDING = 12.f;
+    struct Hit {
+        enum class Kind { None, Ply, Live };
 
-    float pixelScale = 1.0f;
+        Kind kind = Kind::None;
+        std::size_t ply = 0; // for Kind::Ply: number of moves to show (1-based)
+    };
 
     explicit MoveHistoryPanel(AssetManager &assetManager);
 
-    void addMove(const std::string &moveText);
+    void setMoves(const std::vector<std::string> &moveText);
 
-    void clear();
-
-    // Mouse-wheel scrolling. `wheelDelta` is SFML's value (positive = up).
-    // Does nothing unless `boardLocalPos` is over the panel.
-    void handleScroll(float wheelDelta, sf::Vector2f boardLocalPos, const BoardLayout &layout);
-
+    // `reviewPly` is empty while the live game is shown.
     void drawPanel(
         sf::RenderWindow &window,
-        const BoardLayout &layout
+        const BoardLayout &layout,
+        std::optional<std::size_t> reviewPly,
+        sf::Vector2f mousePosition
     );
+
+    // Mouse-wheel scrolling (SFML's delta: positive = up). Does nothing
+    // unless the pointer is over the panel.
+    void handleScroll(float wheelDelta, sf::Vector2f position, const BoardLayout &layout);
+
+    // What is under `position`, using the rectangles from the last draw.
+    Hit hitTest(sf::Vector2f position) const;
 
 private:
     AssetManager &assets;
-    sf::RectangleShape background;
-    sf::RectangleShape rowHighlight;
-    sf::Text label;
     std::vector<std::string> moves;
 
-    // Index of the first row (a white + black move pair) that is visible.
-    std::size_t scrollRow = 0;
-    // Furthest the panel can scroll; recomputed on every draw.
-    std::size_t maxScrollRow = 0;
-    // True while the view sits at the bottom, so new moves stay in view.
-    bool followLatest = true;
+    float scrollOffset = 0.f;   // pixels scrolled down from the first row
+    float maxScroll = 0.f;      // recomputed on every draw
+    std::size_t lastShownPly = 0;
+
+    std::vector<std::pair<sf::FloatRect, std::size_t>> plyRects;
+    sf::FloatRect liveRect;
 };

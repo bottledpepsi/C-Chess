@@ -1,7 +1,10 @@
 #include "../../include/render/TrayRenderer.hpp"
+#include "../../include/render/Draw.hpp"
 #include "../../include/render/PieceTextureKey.hpp"
+#include "../../include/render/Theme.hpp"
 
 #include <algorithm>
+#include <array>
 #include <string>
 
 namespace {
@@ -23,70 +26,82 @@ namespace {
         }
         return total;
     }
+
+    struct Group {
+        chess::Piece piece;
+        int count;
+    };
+
+    // Queen, rook, bishop, knight, pawn - each shown once with a count.
+    std::vector<Group> groupByType(const std::vector<chess::Piece> &pieces) {
+        std::vector<Group> groups;
+        for (const chess::Piece &piece: pieces) {
+            const auto found = std::find_if(groups.begin(), groups.end(), [&](const Group &g) {
+                return g.piece == piece;
+            });
+            if (found != groups.end()) {
+                ++found->count;
+            } else {
+                groups.push_back({piece, 1});
+            }
+        }
+        std::stable_sort(groups.begin(), groups.end(), [](const Group &a, const Group &b) {
+            return pieceValue(a.piece) > pieceValue(b.piece);
+        });
+        return groups;
+    }
 }
 
-
-TrayRenderer::TrayRenderer(
-    AssetManager &assetManager
-)
-    : assets(assetManager),
-      label(assets.getFont("DejaVuSans")) {
-    tray.setSize({0.f, TrayRenderer::TRAY_HEIGHT});
-    tray.setFillColor(TrayRenderer::TRAY_COLOUR);
+TrayRenderer::TrayRenderer(AssetManager &assetManager)
+    : assets(assetManager) {
 }
 
 void TrayRenderer::drawTrays(
     sf::RenderWindow &window,
     const BoardLayout &layout,
+    const chess::Color topOwner,
     const std::vector<chess::Piece> &topCaptured,
     const std::vector<chess::Piece> &bottomCaptured
 ) {
-    const unsigned int scaledCharacterSize =
-            AssetManager::sharpCharacterSize(16, pixelScale);
+    const int topLead = totalValue(topCaptured) - totalValue(bottomCaptured);
 
-    label.setCharacterSize(scaledCharacterSize);
-
-    if (pixelScale > 0.f) {
-        const float textScale = 1.f / pixelScale;
-        label.setScale({textScale, textScale});
-
-        // Trays stay fixed-height and pinned to the top/bottom edges,
-        // stretching only horizontally to match the current window width.
-        tray.setSize({layout.trayWidth, layout.trayHeight});
-
-        tray.setPosition(layout.topTrayPosition);
-        window.draw(tray);
-
-        tray.setPosition(layout.bottomTrayPosition);
-        window.draw(tray);
-
-        const int topLead = totalValue(topCaptured) - totalValue(bottomCaptured);
-        drawCaptured(window, layout, layout.topTrayPosition, topCaptured, topLead);
-        drawCaptured(window, layout, layout.bottomTrayPosition, bottomCaptured, -topLead);
-    }
+    drawTray(window, layout, layout.topTrayPosition, topOwner, topCaptured, std::max(0, topLead));
+    drawTray(window, layout, layout.bottomTrayPosition, ~topOwner, bottomCaptured, std::max(0, -topLead));
 }
 
-void TrayRenderer::drawCaptured(
+void TrayRenderer::drawTray(
     sf::RenderWindow &window,
     const BoardLayout &layout,
-    const sf::Vector2f trayPosition,
+    const sf::Vector2f position,
+    const chess::Color owner,
     const std::vector<chess::Piece> &captured,
     const int lead
 ) {
-    // Most valuable first, so the tray reads like a material summary.
-    std::vector<chess::Piece> sorted = captured;
-    std::stable_sort(sorted.begin(), sorted.end(),
-        [](const chess::Piece a, const chess::Piece b) {
-            return pieceValue(a) > pieceValue(b);
-        });
+    const sf::Font &font = assets.getFont("DejaVuSans");
+    const float scale = layout.scale;
 
-    const float iconSize = layout.trayHeight * 0.6f;
-    const float step = iconSize * 0.55f;   // icons overlap a little
-    const float y = trayPosition.y + (layout.trayHeight - iconSize) / 2.f;
-    float x = layout.boardOrigin.x;
+    sf::RectangleShape background({layout.trayWidth, layout.trayHeight});
+    background.setPosition(position);
+    background.setFillColor(theme::TRAY_BG);
+    window.draw(background);
 
-    for (const chess::Piece &piece: sorted) {
-        const std::string key = pieceTextureKey(piece);
+    sf::RectangleShape topLine({layout.trayWidth, std::max(1.f, scale)});
+    topLine.setPosition(position);
+    topLine.setFillColor(theme::TRAY_BORDER);
+    window.draw(topLine);
+
+    const std::string label = std::string(owner == chess::Color::WHITE ? "White" : "Black") +
+                              "'s captures";
+    draw::text(window, font, label, draw::fontSize(13.f, scale), theme::LABEL,
+               {position.x + 6.f * scale, position.y + 4.f * scale},
+               draw::Anchor::TopLeft, true);
+
+    const float iconSize = 28.f * scale;
+    const float iconTop = position.y + 20.f * scale;
+    float x = 6.f * scale;
+
+    for (const Group &group: groupByType(captured)) {
+        const std::string key = pieceTextureKey(group.piece);
         if (key.empty()) {
             continue;
         }
@@ -99,21 +114,27 @@ void TrayRenderer::drawCaptured(
 
         sf::Sprite sprite(texture);
         sprite.setScale({iconSize / static_cast<float>(size.x), iconSize / static_cast<float>(size.y)});
-        sprite.setPosition({x, y});
+        sprite.setPosition({x, iconTop});
         window.draw(sprite);
 
-        x += step;
+        if (group.count > 1) {
+            draw::text(window, font, "x" + std::to_string(group.count),
+                       draw::fontSize(11.f, scale), theme::COUNT_BADGE,
+                       {x + iconSize, iconTop + iconSize - 2.f * scale},
+                       draw::Anchor::TopRight, true);
+        }
+
+        x += iconSize + (group.count > 1 ? 6.f : 2.f) * scale;
+
+        // Leave room for the clock and thinking text on the right.
+        if (x + iconSize > layout.trayWidth - 100.f * scale) {
+            break;
+        }
     }
 
     if (lead > 0) {
-        label.setString("+" + std::to_string(lead));
-        label.setFillColor(sf::Color(200, 200, 200));
-        const sf::FloatRect bounds = label.getLocalBounds();
-        const float scale = label.getScale().x;
-        label.setPosition({
-            x + iconSize * 0.6f,
-            trayPosition.y + (layout.trayHeight - bounds.size.y * scale) / 2.f - bounds.position.y * scale
-        });
-        window.draw(label);
+        draw::text(window, font, "+" + std::to_string(lead), draw::fontSize(13.f, scale),
+                   theme::LEAD, {x + 6.f * scale, iconTop + 6.f * scale},
+                   draw::Anchor::TopLeft, true);
     }
 }

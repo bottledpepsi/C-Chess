@@ -4,18 +4,19 @@
 
 #include "../app/AssetManager.hpp"
 #include "../chess/chess.hpp"
+#include "../core/Game.hpp"
 #include "BoardLayout.hpp"
 
 class PieceRenderer {
 public:
     PieceRenderer(
-        const chess::Board &board,
+        const Game &game,
         AssetManager &assetManager
     );
 
     void drawPieces(sf::RenderWindow &window, const BoardLayout &layout);
 
 private:
-    const chess::Board &board;
+    const Game &game;
     AssetManager &assets;
 };

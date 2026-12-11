@@ -110,5 +110,9 @@ Config Config::load(const std::string &path) {
         config.startFullscreen = toBool(it->second, config.startFullscreen);
     }
 
+    if (const auto it = values.find("board_theme"); it != values.end()) {
+        config.boardTheme = it->second;
+    }
+
     return config;
 }

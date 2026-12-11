@@ -9,9 +9,12 @@
 // are parsed but otherwise ignored (all keys are looked up by their
 // bare name regardless of section).
 struct Config {
-    unsigned int windowWidth = 1024;
-    unsigned int windowHeight = 768;
+    unsigned int windowWidth = 852;
+    unsigned int windowHeight = 766;
     bool startFullscreen = false;
+
+    // One of: white_green (default), white_blue, white_red, colorblind_safe.
+    std::string boardTheme = "white_green";
 
     // Attempts to load config.toml from `path`. If the file can't be
     // opened, or a key is missing/malformed, the corresponding

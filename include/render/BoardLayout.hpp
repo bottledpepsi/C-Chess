@@ -4,10 +4,12 @@
 #include <SFML/System/Vector2.hpp>
 
 struct BoardLayout {
+    float scale = 1.f;     // window size / design size; multiply design pixels by this
+    bool flipped = false;  // true: Black at the bottom
+
     sf::Vector2f boardOrigin{0.f, 0.f};
     float squareSize = 1.f;
     float boardSize = 1.f; // squareSize * BoardConstants::BOARD_SIZE
-    bool flipped = false;  // true: Black at the bottom
 
     float trayWidth = 0.f;
     float trayHeight = 0.f;
@@ -18,12 +20,6 @@ struct BoardLayout {
     float panelWidth = 0.f;
     float panelHeight = 0.f;
 
-    static BoardLayout compute(
-        sf::Vector2u windowSize,
-        float trayHeight,
-        float sideMargin,
-        float verticalMargin,
-        float panelWidth,
-        bool flipped = false
-    );
+    // Fills the whole window, below which nothing else is drawn.
+    static BoardLayout compute(sf::Vector2u windowSize, bool flipped = false);
 };
