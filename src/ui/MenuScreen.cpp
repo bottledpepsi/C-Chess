@@ -154,11 +154,6 @@ void MenuScreen::draw(sf::RenderTarget &target, sf::Vector2f mouse, sf::Vector2u
                      focus_ == static_cast<int>(i), scale);
     }
 
-    const float bottom = static_cast<float>(windowSize.y);
-    draw::text(target, font, "Tab to navigate  -  Enter to select  -  F11 for fullscreen",
-               draw::fontSize(12.f, scale), theme::MENU_TEXT_SUB,
-               {cx, bottom - 58.f * scale}, draw::Anchor::Center);
-
     // The website link: link-blue and underlined.
     if (!websiteUrl_.empty()) {
         const sf::FloatRect rect = linkRect(windowSize);
