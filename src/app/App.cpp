@@ -8,6 +8,8 @@
 #include "../../include/app/Config.hpp"
 #include "../../include/render/BoardConstants.hpp"
 #include "../../include/render/BoardLayout.hpp"
+#include "../../include/ui/MenuScreen.hpp"
+#include "../../include/ui/TimeControlScreen.hpp"
 #include "../../include/render/BoardRenderer.hpp"
 #include "../../include/render/PieceRenderer.hpp"
 #include "../../include/core/Game.hpp"
@@ -167,6 +169,11 @@ int main() {
 
     window.setVerticalSyncEnabled(true);
 
+    enum class Screen { Menu, TimeControl, Playing };
+    Screen screen = Screen::Menu;
+    MenuScreen menuScreen(assets);
+    TimeControlScreen timeControlScreen(assets);
+
     std::size_t lastRecordedRevision = game.revision();
     moveHistoryPanel.setMoves(game.moveText());
 
@@ -174,6 +181,67 @@ int main() {
         while (const std::optional event = window.pollEvent()) {
             if (event->is<sf::Event::Resized>()) {
                 updateView(window, gameView);
+            }
+
+            const sf::Vector2u windowSize = window.getSize();
+
+            // ---- Menu screens -------------------------------------------
+            if (screen != Screen::Playing) {
+                if (event->is<sf::Event::Closed>()) {
+                    window.close();
+                    continue;
+                }
+
+                if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
+                    if (key->code == sf::Keyboard::Key::F11) {
+                        inputHandler.toggleFullscreen();
+                        continue;
+                    }
+                }
+
+                MenuScreen::Action menuAction = MenuScreen::Action::None;
+                TimeControlScreen::Action timeAction = TimeControlScreen::Action::None;
+
+                if (const auto *click = event->getIf<sf::Event::MouseButtonPressed>()) {
+                    if (click->button == sf::Mouse::Button::Left) {
+                        const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
+                        if (screen == Screen::Menu) {
+                            menuAction = menuScreen.handleClick(pos, windowSize);
+                        } else {
+                            timeAction = timeControlScreen.handleClick(pos, windowSize);
+                        }
+                    }
+                } else if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
+                    if (screen == Screen::Menu) {
+                        menuAction = menuScreen.handleKey(key->code, key->shift);
+                    } else {
+                        timeAction = timeControlScreen.handleKey(key->code, key->shift);
+                    }
+                }
+
+                if (menuAction == MenuScreen::Action::PlayFriend) {
+                    screen = Screen::TimeControl;
+                } else if (menuAction == MenuScreen::Action::Quit) {
+                    window.close();
+                }
+
+                if (timeAction == TimeControlScreen::Action::Back) {
+                    screen = Screen::Menu;
+                } else if (timeAction == TimeControlScreen::Action::Start) {
+                    game.newGame();
+                    inputHandler.cancelSelection();
+                    screen = Screen::Playing;
+                }
+                continue;
+            }
+
+            // ---- Playing ------------------------------------------------
+            // M returns to the main menu (the Menu button replaces this later).
+            if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
+                if (key->code == sf::Keyboard::Key::M) {
+                    screen = Screen::Menu;
+                    continue;
+                }
             }
 
             inputHandler.handleEvent(*event, layout);
@@ -206,6 +274,18 @@ int main() {
         }
 
         layout = BoardLayout::compute(window.getSize(), inputHandler.boardFlipped());
+
+        if (screen != Screen::Playing) {
+            window.clear(theme::MENU_BG);
+            const sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window), gameView);
+            if (screen == Screen::Menu) {
+                menuScreen.draw(window, mouse, window.getSize());
+            } else {
+                timeControlScreen.draw(window, mouse, window.getSize());
+            }
+            window.display();
+            continue;
+        }
 
         window.clear(theme::BG);
 

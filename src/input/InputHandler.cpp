@@ -203,11 +203,14 @@ void InputHandler::handleKeyPress(sf::Keyboard::Key key) {
             boardFlipped_ = !boardFlipped_;
             return;
         case sf::Keyboard::Key::F11:
-            break;
+            toggleFullscreen();
+            return;
         default:
             return;
     }
+}
 
+void InputHandler::toggleFullscreen() {
     fullscreen_ = !fullscreen_;
 
     sf::ContextSettings settings;

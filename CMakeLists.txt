@@ -22,6 +22,14 @@ add_executable(C_Chess MACOSX_BUNDLE
         src/core/Game.cpp
         include/core/Game.hpp
         include/core/MoveOutcome.hpp
+        src/core/TimeControl.cpp
+        include/core/TimeControl.hpp
+        src/ui/Widgets.cpp
+        include/ui/Widgets.hpp
+        src/ui/MenuScreen.cpp
+        include/ui/MenuScreen.hpp
+        src/ui/TimeControlScreen.cpp
+        include/ui/TimeControlScreen.hpp
         src/app/App.cpp
         src/render/BoardRenderer.cpp
         include/render/BoardRenderer.hpp

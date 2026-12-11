@@ -55,6 +55,9 @@ public:
     // True while the board is shown from Black's side (toggled with F).
     bool boardFlipped() const;
 
+    // Switches between windowed and fullscreen (F11). Also used by the menus.
+    void toggleFullscreen();
+
 private:
     Game &game_;
     sf::RenderWindow &window_;

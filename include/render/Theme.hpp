@@ -57,4 +57,17 @@ namespace theme {
         if (name == "colorblind_safe") return {{240, 240, 235}, {90, 130, 180}};
         return {{238, 238, 210}, {118, 150, 86}};
     }
+
+    // Menu screens
+    inline constexpr sf::Color MENU_BG{18, 18, 18};
+    inline constexpr sf::Color MENU_ACCENT{118, 150, 86};
+    inline constexpr sf::Color MENU_ACCENT_BRIGHT{170, 220, 120};
+    inline constexpr sf::Color MENU_BTN_NORM{38, 38, 38};
+    inline constexpr sf::Color MENU_BTN_HOV{55, 55, 55};
+    inline constexpr sf::Color MENU_BTN_DIS{30, 30, 30};
+    inline constexpr sf::Color MENU_BTN_BORDER{70, 70, 70};
+    inline constexpr sf::Color MENU_TEXT{220, 220, 220};
+    inline constexpr sf::Color MENU_TEXT_SUB{150, 150, 150};
+    inline constexpr sf::Color MENU_TEXT_DIS{118, 118, 118};
+    inline constexpr sf::Color FOCUS_RING{140, 190, 250};
 }
