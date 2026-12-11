@@ -6,3 +6,7 @@ fullscreen = false
 [board]
 # white_green (default), white_blue, white_red or colorblind_safe
 board_theme = "white_green"
+
+[menu]
+# Link shown at the bottom of the main menu (http or https only).
+website_url = "https://github.com/bottledpepsi"

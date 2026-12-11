@@ -28,6 +28,9 @@ public:
         const std::vector<chess::Square> &legalCaptures = {}
     );
 
+    // Switches the square colours (see theme::boardColours for the names).
+    void setTheme(const std::string &boardTheme);
+
 private:
     void drawLabels(sf::RenderWindow &window, const BoardLayout &layout);
 

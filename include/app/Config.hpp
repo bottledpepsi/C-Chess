@@ -16,6 +16,14 @@ struct Config {
     // One of: white_green (default), white_blue, white_red, colorblind_safe.
     std::string boardTheme = "white_green";
 
+    // Shown as the link at the bottom of the main menu.
+    std::string websiteUrl = "https://github.com/bottledpepsi";
+
+    // Rewrites the board_theme line of the config file (adding it if missing),
+    // leaving everything else as it was. Returns false if the file could
+    // not be written.
+    static bool saveBoardTheme(const std::string &theme, const std::string &path = "config.toml");
+
     // Attempts to load config.toml from `path`. If the file can't be
     // opened, or a key is missing/malformed, the corresponding
     // field(s) keep their default value(s) above. Always returns a

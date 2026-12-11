@@ -36,30 +36,14 @@ namespace ui {
         const sf::Color border = hot ? theme::MENU_ACCENT : theme::MENU_BTN_BORDER;
         draw::roundedRect(target, rect, 14.f * scale, fill, border, hot ? 2.f * scale : 1.f * scale);
 
-        // Accent badge at the left, standing in for Python's icon glyphs.
-        const float badgeR = 24.f * scale;
-        const sf::Vector2f badge{rect.position.x + 14.f * scale + badgeR, rect.position.y + rect.size.y / 2.f};
-        const sf::Color accent = enabled ? theme::MENU_ACCENT : theme::MENU_TEXT_DIS;
-        draw::roundedRect(target,
-                          sf::FloatRect({badge.x - badgeR, badge.y - badgeR}, {badgeR * 2.f, badgeR * 2.f}),
-                          badgeR, sf::Color(24, 24, 28), accent, 2.f * scale);
-        draw::roundedRect(target,
-                          sf::FloatRect({badge.x - 6.f * scale, badge.y - 6.f * scale}, {12.f * scale, 12.f * scale}),
-                          6.f * scale, accent);
-
         const sf::Color textColour = enabled ? theme::MENU_TEXT : theme::MENU_TEXT_DIS;
-        draw::text(target, font, label, draw::fontSize(20.f, scale), textColour,
-                   {rect.position.x + 84.f * scale, rect.position.y + 18.f * scale},
+        draw::text(target, font, label, draw::fontSize(20.f, scale), hot ? theme::MENU_ACCENT_BRIGHT : textColour,
+                   {rect.position.x + 28.f * scale, rect.position.y + 14.f * scale},
                    draw::Anchor::TopLeft, true);
         draw::text(target, font, sublabel, draw::fontSize(13.f, scale),
                    enabled ? theme::MENU_TEXT_SUB : theme::MENU_TEXT_DIS,
-                   {rect.position.x + 84.f * scale, rect.position.y + 50.f * scale},
+                   {rect.position.x + 28.f * scale, rect.position.y + 43.f * scale},
                    draw::Anchor::TopLeft);
-
-        draw::text(target, font, ">", draw::fontSize(22.f, scale),
-                   hot ? theme::MENU_ACCENT : theme::MENU_TEXT_SUB,
-                   {rect.position.x + rect.size.x - 18.f * scale, rect.position.y + rect.size.y / 2.f},
-                   draw::Anchor::MidRight, true);
 
         if (focused) {
             drawFocusRing(target, rect, 14.f, scale);

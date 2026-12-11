@@ -122,3 +122,7 @@ void BoardRenderer::drawLabels(sf::RenderWindow &window, const BoardLayout &layo
         );
     }
 }
+
+void BoardRenderer::setTheme(const std::string &boardTheme) {
+    colours = theme::boardColours(boardTheme);
+}

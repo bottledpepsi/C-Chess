@@ -7,14 +7,16 @@
 
 #include "../app/AssetManager.hpp"
 
-// The main menu: a title and a column of cards.
+// The main menu: a title, a column of cards and a link to the website.
 class MenuScreen {
 public:
     enum class Action {
         None,
         Resume,
         PlayFriend,
-        Quit
+        Preferences,
+        Quit,
+        OpenWebsite
     };
 
     explicit MenuScreen(AssetManager &assets);
@@ -26,6 +28,9 @@ public:
 
     // A one-line message under the title (cleared with an empty string).
     void setNotice(const std::string &notice);
+
+    // The link at the bottom. An empty string hides it.
+    void setWebsite(const std::string &url);
 
     // Mouse position is in view coordinates.
     Action handleClick(sf::Vector2f mouse, sf::Vector2u windowSize);
@@ -46,10 +51,15 @@ private:
     std::vector<Item> items_;
     int focus_ = -1;
     std::string notice_;
+    std::string websiteUrl_;
 
     void rebuild(bool hasSave, bool readable, const std::string &detail);
 
     sf::FloatRect cardRect(std::size_t index, sf::Vector2u windowSize) const;
+
+    sf::FloatRect linkRect(sf::Vector2u windowSize) const;
+
+    std::string linkText() const;
 
     void moveFocus(int step);
 };

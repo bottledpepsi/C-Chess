@@ -8,11 +8,13 @@
 #include <filesystem>
 #include "../../include/app/AssetManager.hpp"
 #include "../../include/app/Config.hpp"
+#include "../../include/app/OpenUrl.hpp"
 #include "../../include/render/BoardConstants.hpp"
 #include "../../include/render/BoardLayout.hpp"
 #include "../../include/ui/ActionBar.hpp"
 #include "../../include/ui/MenuScreen.hpp"
 #include "../../include/ui/Overlays.hpp"
+#include "../../include/ui/PreferencesScreen.hpp"
 #include "../../include/ui/Toast.hpp"
 #include "../../include/ui/TimeControlScreen.hpp"
 #include "../../include/render/BoardRenderer.hpp"
@@ -183,7 +185,7 @@ int main() {
 
     window.setVerticalSyncEnabled(true);
 
-    enum class Screen { Menu, TimeControl, Playing };
+    enum class Screen { Menu, TimeControl, Preferences, Playing };
     Screen screen = Screen::Menu;
 
     // At most one dialog is open at a time; while it is, the game ignores
@@ -194,6 +196,8 @@ int main() {
 
     MenuScreen menuScreen(assets);
     TimeControlScreen timeControlScreen(assets);
+    PreferencesScreen preferencesScreen(assets, config.boardTheme);
+    menuScreen.setWebsite(isSafeWebUrl(config.websiteUrl) ? config.websiteUrl : "");
 
     // ---- Saved game ------------------------------------------------------
     std::string activeTimeControl = "none";
@@ -308,12 +312,15 @@ int main() {
 
                 MenuScreen::Action menuAction = MenuScreen::Action::None;
                 TimeControlScreen::Action timeAction = TimeControlScreen::Action::None;
+                PreferencesScreen::Action prefAction = PreferencesScreen::Action::None;
 
                 if (const auto *click = event->getIf<sf::Event::MouseButtonPressed>()) {
                     if (click->button == sf::Mouse::Button::Left) {
                         const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
                         if (screen == Screen::Menu) {
                             menuAction = menuScreen.handleClick(pos, windowSize);
+                        } else if (screen == Screen::Preferences) {
+                            prefAction = preferencesScreen.handleClick(pos, windowSize);
                         } else {
                             timeAction = timeControlScreen.handleClick(pos, windowSize);
                         }
@@ -321,6 +328,8 @@ int main() {
                 } else if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
                     if (screen == Screen::Menu) {
                         menuAction = menuScreen.handleKey(key->code, key->shift);
+                    } else if (screen == Screen::Preferences) {
+                        prefAction = preferencesScreen.handleKey(key->code, key->shift);
                     } else {
                         timeAction = timeControlScreen.handleKey(key->code, key->shift);
                     }
@@ -354,8 +363,19 @@ int main() {
                     } else {
                         screen = Screen::TimeControl;
                     }
+                } else if (menuAction == MenuScreen::Action::Preferences) {
+                    screen = Screen::Preferences;
+                } else if (menuAction == MenuScreen::Action::OpenWebsite) {
+                    openUrl(config.websiteUrl);
                 } else if (menuAction == MenuScreen::Action::Quit) {
                     window.close();
+                }
+
+                if (prefAction == PreferencesScreen::Action::Back) {
+                    screen = Screen::Menu;
+                } else if (prefAction == PreferencesScreen::Action::ThemeChanged) {
+                    boardRenderer.setTheme(preferencesScreen.theme());
+                    Config::saveBoardTheme(preferencesScreen.theme());
                 }
 
                 if (timeAction == TimeControlScreen::Action::Back) {
@@ -553,6 +573,8 @@ int main() {
             const sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window), gameView);
             if (screen == Screen::Menu) {
                 menuScreen.draw(window, mouse, window.getSize());
+            } else if (screen == Screen::Preferences) {
+                preferencesScreen.draw(window, mouse, window.getSize());
             } else {
                 timeControlScreen.draw(window, mouse, window.getSize());
             }

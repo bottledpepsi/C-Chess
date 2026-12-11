@@ -4,6 +4,7 @@
 #include <fstream>
 #include <sstream>
 #include <unordered_map>
+#include <vector>
 
 namespace {
     std::string trim(const std::string &s) {
@@ -114,5 +115,44 @@ Config Config::load(const std::string &path) {
         config.boardTheme = it->second;
     }
 
+    if (const auto it = values.find("website_url"); it != values.end()) {
+        config.websiteUrl = it->second;
+    }
+
     return config;
+}
+
+bool Config::saveBoardTheme(const std::string &theme, const std::string &path) {
+    std::vector<std::string> lines;
+    {
+        std::ifstream in(path);
+        std::string line;
+        while (std::getline(in, line)) {
+            lines.push_back(line);
+        }
+    }
+
+    const std::string replacement = "board_theme = \"" + theme + "\"";
+    bool replaced = false;
+    for (std::string &line: lines) {
+        const std::string key = trim(stripComment(line));
+        if (key.rfind("board_theme", 0) == 0 && key.find('=') != std::string::npos) {
+            line = replacement;
+            replaced = true;
+        }
+    }
+    if (!replaced) {
+        lines.push_back("");
+        lines.push_back("[board]");
+        lines.push_back(replacement);
+    }
+
+    std::ofstream out(path, std::ios::trunc);
+    if (!out) {
+        return false;
+    }
+    for (const std::string &line: lines) {
+        out << line << '\n';
+    }
+    return static_cast<bool>(out);
 }

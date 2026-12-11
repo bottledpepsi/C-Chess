@@ -34,6 +34,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         include/ui/Widgets.hpp
         src/ui/MenuScreen.cpp
         include/ui/MenuScreen.hpp
+        src/ui/PreferencesScreen.cpp
+        include/ui/PreferencesScreen.hpp
         src/ui/TimeControlScreen.cpp
         include/ui/TimeControlScreen.hpp
         src/ui/ActionBar.cpp
@@ -50,6 +52,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         src/app/AssetManager.cpp
         include/app/AssetManager.hpp
         src/app/Config.cpp
+        src/app/OpenUrl.cpp
+        include/app/OpenUrl.hpp
         include/app/Config.hpp
         src/input/InputHandler.cpp
         include/input/InputHandler.hpp
@@ -90,6 +94,10 @@ target_link_libraries(C_Chess PRIVATE
         SFML::System
         SFML::Audio
 )
+
+if(WIN32)
+    target_link_libraries(C_Chess PRIVATE shell32)   # ShellExecute, for the website link
+endif()
 
 if(WIN32 AND MINGW)
 
