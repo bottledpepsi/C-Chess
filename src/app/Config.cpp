@@ -115,6 +115,10 @@ Config Config::load(const std::string &path) {
         config.boardTheme = it->second;
     }
 
+    if (const auto it = values.find("volume"); it != values.end()) {
+        config.volume = std::min(toUInt(it->second, config.volume), 100u);
+    }
+
     if (const auto it = values.find("website_url"); it != values.end()) {
         config.websiteUrl = it->second;
     }
@@ -122,37 +126,51 @@ Config Config::load(const std::string &path) {
     return config;
 }
 
+namespace {
+    // Replaces the line for `key` in the config file with `key = value`, or
+    // appends it under [section] when absent. Everything else is kept as is.
+    bool saveSetting(const std::string &path, const std::string &section,
+                     const std::string &key, const std::string &value) {
+        std::vector<std::string> lines;
+        {
+            std::ifstream in(path);
+            std::string line;
+            while (std::getline(in, line)) {
+                lines.push_back(line);
+            }
+        }
+
+        const std::string replacement = key + " = " + value;
+        bool replaced = false;
+        for (std::string &line: lines) {
+            const std::string text = trim(stripComment(line));
+            const std::size_t eq = text.find('=');
+            if (eq != std::string::npos && trim(text.substr(0, eq)) == key) {
+                line = replacement;
+                replaced = true;
+            }
+        }
+        if (!replaced) {
+            lines.push_back("");
+            lines.push_back("[" + section + "]");
+            lines.push_back(replacement);
+        }
+
+        std::ofstream out(path, std::ios::trunc);
+        if (!out) {
+            return false;
+        }
+        for (const std::string &line: lines) {
+            out << line << '\n';
+        }
+        return static_cast<bool>(out);
+    }
+}
+
 bool Config::saveBoardTheme(const std::string &theme, const std::string &path) {
-    std::vector<std::string> lines;
-    {
-        std::ifstream in(path);
-        std::string line;
-        while (std::getline(in, line)) {
-            lines.push_back(line);
-        }
-    }
+    return saveSetting(path, "board", "board_theme", "\"" + theme + "\"");
+}
 
-    const std::string replacement = "board_theme = \"" + theme + "\"";
-    bool replaced = false;
-    for (std::string &line: lines) {
-        const std::string key = trim(stripComment(line));
-        if (key.rfind("board_theme", 0) == 0 && key.find('=') != std::string::npos) {
-            line = replacement;
-            replaced = true;
-        }
-    }
-    if (!replaced) {
-        lines.push_back("");
-        lines.push_back("[board]");
-        lines.push_back(replacement);
-    }
-
-    std::ofstream out(path, std::ios::trunc);
-    if (!out) {
-        return false;
-    }
-    for (const std::string &line: lines) {
-        out << line << '\n';
-    }
-    return static_cast<bool>(out);
+bool Config::saveVolume(unsigned int volume, const std::string &path) {
+    return saveSetting(path, "sound", "volume", std::to_string(std::min(volume, 100u)));
 }

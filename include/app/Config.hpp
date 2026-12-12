@@ -16,6 +16,9 @@ struct Config {
     // One of: white_green (default), white_blue, white_red, colorblind_safe.
     std::string boardTheme = "white_green";
 
+    // Sound volume, 0 (silent) to 100.
+    unsigned int volume = 100;
+
     // Shown as the link at the bottom of the main menu.
     std::string websiteUrl = "https://bottledpepsi.github.io";
 
@@ -23,6 +26,9 @@ struct Config {
     // leaving everything else as it was. Returns false if the file could
     // not be written.
     static bool saveBoardTheme(const std::string &theme, const std::string &path = "config.toml");
+
+    // Rewrites the volume line of the config file (adding it if missing).
+    static bool saveVolume(unsigned int volume, const std::string &path = "config.toml");
 
     // Attempts to load config.toml from `path`. If the file can't be
     // opened, or a key is missing/malformed, the corresponding

@@ -1,6 +1,8 @@
 #include "../../include/input/InputHandler.hpp"
 #include "../../include/input/BoardCoords.hpp"
 
+#include <algorithm>
+
 InputHandler::InputHandler(Game &game,
                            sf::RenderWindow &window,
                            sf::View &gameView,
@@ -15,6 +17,17 @@ InputHandler::InputHandler(Game &game,
       moveSound_(moveSoundBuffer),
       captureSound_(captureSoundBuffer),
       fullscreen_(config.startFullscreen) {
+    setVolume(static_cast<float>(config.volume) / 100.f);
+}
+
+void InputHandler::setVolume(float volume) {
+    const float percent = std::min(1.f, std::max(0.f, volume)) * 100.f;
+    moveSound_.setVolume(percent);
+    captureSound_.setVolume(percent);
+}
+
+void InputHandler::previewSound() {
+    moveSound_.play();
 }
 
 void InputHandler::playMoveSound(const bool capture) {

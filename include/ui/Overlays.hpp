@@ -23,7 +23,14 @@ public:
     ConfirmHit hitConfirm(sf::Vector2f mouse, sf::Vector2u windowSize) const;
 
     void drawGameMenu(sf::RenderTarget &target, const BoardLayout &layout, sf::Vector2u windowSize,
-                      sf::Vector2f mouse, const std::string &mainMenuLabel);
+                      sf::Vector2f mouse, const std::string &mainMenuLabel, float volume,
+                      bool draggingVolume);
+
+    // The game menu's volume slider: is the mouse on it, and what value
+    // (0..1) does a mouse x position mean?
+    bool onVolumeSlider(sf::Vector2f mouse, const BoardLayout &layout, sf::Vector2u windowSize) const;
+
+    float volumeAt(float mouseX, const BoardLayout &layout, sf::Vector2u windowSize) const;
 
     MenuHit hitGameMenu(sf::Vector2f mouse, const BoardLayout &layout, sf::Vector2u windowSize) const;
 
@@ -35,6 +42,8 @@ private:
     sf::FloatRect cancelButton(sf::Vector2u windowSize) const;
 
     sf::FloatRect confirmButton(sf::Vector2u windowSize) const;
+
+    sf::FloatRect volumeTrack(const BoardLayout &layout, sf::Vector2u windowSize) const;
 
     sf::FloatRect menuBox(const BoardLayout &layout, sf::Vector2u windowSize) const;
 

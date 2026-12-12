@@ -55,6 +55,12 @@ public:
     // True while the board is shown from Black's side (toggled with F).
     bool boardFlipped() const;
 
+    // Sound volume, 0..1, applied to every move sound.
+    void setVolume(float volume);
+
+    // Plays the move sound once (so a volume change can be heard).
+    void previewSound();
+
     // Switches between windowed and fullscreen (F11). Also used by the menus.
     void toggleFullscreen();
 

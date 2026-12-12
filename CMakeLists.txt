@@ -35,6 +35,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         src/ui/MenuScreen.cpp
         include/ui/MenuScreen.hpp
         src/ui/PreferencesScreen.cpp
+        src/ui/Slider.cpp
+        include/ui/Slider.hpp
         include/ui/PreferencesScreen.hpp
         src/ui/TimeControlScreen.cpp
         include/ui/TimeControlScreen.hpp

@@ -3,6 +3,10 @@ width = 852
 height = 766
 fullscreen = false
 
+[sound]
+# 0 (silent) to 100
+volume = 100
+
 [board]
 # white_green (default), white_blue, white_red or colorblind_safe
 board_theme = "white_green"

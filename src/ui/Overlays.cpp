@@ -1,9 +1,11 @@
 #include "../../include/ui/Overlays.hpp"
 
 #include <algorithm>
+#include <string>
 #include <sstream>
 
 #include "../../include/render/Draw.hpp"
+#include "../../include/ui/Slider.hpp"
 #include "../../include/ui/Widgets.hpp"
 
 namespace {
@@ -108,7 +110,7 @@ void Overlays::drawConfirm(sf::RenderTarget &target, sf::Vector2u windowSize, sf
 
 sf::FloatRect Overlays::menuBox(const BoardLayout &layout, sf::Vector2u windowSize) const {
     const float s = ui::scaleFor(windowSize);
-    const float w = 320.f * s, h = 220.f * s;
+    const float w = 320.f * s, h = 300.f * s;
     const float cx = layout.panelPosition.x / 2.f;  // centred over the board, not the panel
     return sf::FloatRect({cx - w / 2.f, static_cast<float>(windowSize.y) / 2.f - h / 2.f}, {w, h});
 }
@@ -118,7 +120,23 @@ sf::FloatRect Overlays::menuButton(std::size_t index, const BoardLayout &layout,
     const sf::FloatRect box = menuBox(layout, windowSize);
     const float w = 250.f * s, h = 42.f * s, gap = 10.f * s;
     return sf::FloatRect({box.position.x + box.size.x / 2.f - w / 2.f,
-                          box.position.y + 90.f * s + static_cast<float>(index) * (h + gap)}, {w, h});
+                          box.position.y + 150.f * s + static_cast<float>(index) * (h + gap)}, {w, h});
+}
+
+sf::FloatRect Overlays::volumeTrack(const BoardLayout &layout, sf::Vector2u windowSize) const {
+    const float s = ui::scaleFor(windowSize);
+    const sf::FloatRect box = menuBox(layout, windowSize);
+    const float w = 250.f * s;
+    return sf::FloatRect({box.position.x + box.size.x / 2.f - w / 2.f, box.position.y + 114.f * s},
+                         {w, 20.f * s});
+}
+
+bool Overlays::onVolumeSlider(sf::Vector2f mouse, const BoardLayout &layout, sf::Vector2u windowSize) const {
+    return ui::sliderHit(volumeTrack(layout, windowSize), mouse, ui::scaleFor(windowSize));
+}
+
+float Overlays::volumeAt(float mouseX, const BoardLayout &layout, sf::Vector2u windowSize) const {
+    return ui::sliderValue(volumeTrack(layout, windowSize), mouseX);
 }
 
 Overlays::MenuHit Overlays::hitGameMenu(sf::Vector2f mouse, const BoardLayout &layout,
@@ -129,7 +147,8 @@ Overlays::MenuHit Overlays::hitGameMenu(sf::Vector2f mouse, const BoardLayout &l
 }
 
 void Overlays::drawGameMenu(sf::RenderTarget &target, const BoardLayout &layout, sf::Vector2u windowSize,
-                            sf::Vector2f mouse, const std::string &mainMenuLabel) {
+                            sf::Vector2f mouse, const std::string &mainMenuLabel, float volume,
+                            bool draggingVolume) {
     const sf::Font &font = assets_.getFont("DejaVuSans");
     const float s = ui::scaleFor(windowSize);
     dim(target, windowSize, 200);
@@ -142,6 +161,16 @@ void Overlays::drawGameMenu(sf::RenderTarget &target, const BoardLayout &layout,
                {cx, box.position.y + 34.f * s}, draw::Anchor::Center, true);
     draw::text(target, font, "What would you like to do?", draw::fontSize(13.f, s), sf::Color(150, 150, 150),
                {cx, box.position.y + 60.f * s}, draw::Anchor::Center);
+
+    // Volume
+    const sf::FloatRect track = volumeTrack(layout, windowSize);
+    draw::text(target, font, "Volume", draw::fontSize(13.f, s), sf::Color(150, 150, 150),
+               {track.position.x, track.position.y - 16.f * s}, draw::Anchor::MidLeft);
+    draw::text(target, font, std::to_string(static_cast<int>(volume * 100.f + 0.5f)) + "%",
+               draw::fontSize(13.f, s), sf::Color(220, 220, 220),
+               {track.position.x + track.size.x, track.position.y - 16.f * s},
+               draw::Anchor::MidRight, true);
+    ui::drawSlider(target, track, volume, ui::sliderHit(track, mouse, s), draggingVolume, false, s);
 
     const sf::FloatRect first = menuButton(0, layout, windowSize);
     ui::drawButton(target, font, first, mainMenuLabel, sf::Color(65, 115, 65), true,

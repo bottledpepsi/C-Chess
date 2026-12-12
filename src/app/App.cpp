@@ -194,9 +194,23 @@ int main() {
     Modal modal = Modal::None;
     auto sideName = [](chess::Color c) { return c == chess::Color::WHITE ? "White" : "Black"; };
 
+    float volume = static_cast<float>(config.volume) / 100.f;
+    bool draggingVolume = false;      // the game menu's slider
+
+    // Volume changes apply while the slider moves; the setting is written to
+    // config.toml (and a sound plays so you can hear it) when it is let go.
+    auto applyVolume = [&](float v) {
+        volume = v;
+        inputHandler.setVolume(v);
+    };
+    auto commitVolume = [&]() {
+        Config::saveVolume(static_cast<unsigned int>(volume * 100.f + 0.5f));
+        inputHandler.previewSound();
+    };
+
     MenuScreen menuScreen(assets);
     TimeControlScreen timeControlScreen(assets);
-    PreferencesScreen preferencesScreen(assets, config.boardTheme);
+    PreferencesScreen preferencesScreen(assets, config.boardTheme, volume);
     menuScreen.setWebsite(isSafeWebUrl(config.websiteUrl) ? config.websiteUrl : "");
 
     // ---- Saved game ------------------------------------------------------
@@ -325,6 +339,15 @@ int main() {
                             timeAction = timeControlScreen.handleClick(pos, windowSize);
                         }
                     }
+                } else if (const auto *moved = event->getIf<sf::Event::MouseMoved>()) {
+                    if (screen == Screen::Preferences) {
+                        prefAction = preferencesScreen.handleMove(
+                            window.mapPixelToCoords(moved->position, gameView), windowSize);
+                    }
+                } else if (const auto *released = event->getIf<sf::Event::MouseButtonReleased>()) {
+                    if (screen == Screen::Preferences && released->button == sf::Mouse::Button::Left) {
+                        prefAction = preferencesScreen.handleRelease();
+                    }
                 } else if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
                     if (screen == Screen::Menu) {
                         menuAction = menuScreen.handleKey(key->code, key->shift);
@@ -373,6 +396,11 @@ int main() {
 
                 if (prefAction == PreferencesScreen::Action::Back) {
                     screen = Screen::Menu;
+                } else if (prefAction == PreferencesScreen::Action::VolumeChanged) {
+                    applyVolume(preferencesScreen.volume());
+                } else if (prefAction == PreferencesScreen::Action::VolumeCommitted) {
+                    applyVolume(preferencesScreen.volume());
+                    commitVolume();
                 } else if (prefAction == PreferencesScreen::Action::ThemeChanged) {
                     boardRenderer.setTheme(preferencesScreen.theme());
                     Config::saveBoardTheme(preferencesScreen.theme());
@@ -400,14 +428,31 @@ int main() {
             if (modal != Modal::None) {
                 if (const auto *key = event->getIf<sf::Event::KeyPressed>()) {
                     if (key->code == sf::Keyboard::Key::Escape) {
+                        if (draggingVolume) {
+                            draggingVolume = false;
+                            commitVolume();
+                        }
                         modal = Modal::None;
                     } else if (key->code == sf::Keyboard::Key::F11) {
                         inputHandler.toggleFullscreen();
                     }
+                } else if (const auto *moved = event->getIf<sf::Event::MouseMoved>()) {
+                    if (draggingVolume) {
+                        applyVolume(overlays.volumeAt(
+                            window.mapPixelToCoords(moved->position, gameView).x, layout, windowSize));
+                    }
+                } else if (const auto *released = event->getIf<sf::Event::MouseButtonReleased>()) {
+                    if (draggingVolume && released->button == sf::Mouse::Button::Left) {
+                        draggingVolume = false;
+                        commitVolume();
+                    }
                 } else if (const auto *click = event->getIf<sf::Event::MouseButtonPressed>()) {
                     if (click->button == sf::Mouse::Button::Left) {
                         const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
-                        if (modal == Modal::GameMenu) {
+                        if (modal == Modal::GameMenu && overlays.onVolumeSlider(pos, layout, windowSize)) {
+                            draggingVolume = true;
+                            applyVolume(overlays.volumeAt(pos.x, layout, windowSize));
+                        } else if (modal == Modal::GameMenu) {
                             const auto hit = overlays.hitGameMenu(pos, layout, windowSize);
                             if (hit == Overlays::MenuHit::MainMenu) {
                                 persist();
@@ -658,7 +703,7 @@ int main() {
                                      "Decline", "Accept");
                 break;
             case Modal::GameMenu:
-                overlays.drawGameMenu(window, layout, window.getSize(), mouse, "Save & Quit");
+                overlays.drawGameMenu(window, layout, window.getSize(), mouse, "Save & Quit", volume, draggingVolume);
                 break;
             case Modal::None:
                 break;
