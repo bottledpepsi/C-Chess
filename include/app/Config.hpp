@@ -19,6 +19,15 @@ struct Config {
     // Sound volume, 0 (silent) to 100.
     unsigned int volume = 100;
 
+    // Pieces jump straight to their squares and the board turns without
+    // animating (same as the Python game's "reduced motion").
+    bool reducedMotion = false;
+
+    // Two-player games turn the board after each move so the side to move is
+    // at the bottom (as the Python game does). With this off the board only
+    // turns when you press F.
+    bool autoFlip = true;
+
     // Shown as the link at the bottom of the main menu.
     std::string websiteUrl = "https://bottledpepsi.github.io";
 

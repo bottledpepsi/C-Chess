@@ -3,6 +3,12 @@ width = 852
 height = 766
 fullscreen = false
 
+[motion]
+# Skip piece slides and board turns
+reduced_motion = false
+# Turn the board after every move in a two-player game (false: turn it with F)
+auto_flip = true
+
 [sound]
 # 0 (silent) to 100
 volume = 100

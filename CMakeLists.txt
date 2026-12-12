@@ -26,6 +26,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         src/core/SaveGame.cpp
         src/core/Pgn.cpp
         src/core/Clock.cpp
+        src/core/Animation.cpp
+        include/core/Animation.hpp
         include/core/Clock.hpp
         include/core/Pgn.hpp
         include/core/SaveGame.hpp

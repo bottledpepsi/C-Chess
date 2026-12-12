@@ -3,6 +3,12 @@
 
 #include <algorithm>
 
+namespace {
+    // Pixels the mouse must travel before a press becomes a drag. Below this a
+    // press and release is an ordinary click.
+    constexpr float DRAG_THRESHOLD_PX = 5.f;
+}
+
 InputHandler::InputHandler(Game &game,
                            sf::RenderWindow &window,
                            sf::View &gameView,
@@ -55,9 +61,113 @@ void InputHandler::handleEvent(const sf::Event &event, const BoardLayout &layout
         return;
     }
 
+    if (const auto *mouseMoved = event.getIf<sf::Event::MouseMoved>()) {
+        updateDrag(window_.mapPixelToCoords(mouseMoved->position, gameView_));
+        return;
+    }
+
+    if (const auto *mouseButtonReleased = event.getIf<sf::Event::MouseButtonReleased>()) {
+        if (mouseButtonReleased->button == sf::Mouse::Button::Left) {
+            completeDrag(window_.mapPixelToCoords(mouseButtonReleased->position, gameView_), layout);
+        }
+        return;
+    }
+
     if (const auto *keyPressed = event.getIf<sf::Event::KeyPressed>()) {
         handleKeyPress(keyPressed->code);
         return;
+    }
+}
+
+void InputHandler::setOnMovePlayed(std::function<void(const MovePlayed &)> callback) {
+    onMovePlayed_ = std::move(callback);
+}
+
+void InputHandler::setBoardLocked(bool locked) {
+    boardLocked_ = locked;
+}
+
+void InputHandler::setBoardFlipped(bool flipped) {
+    boardFlipped_ = flipped;
+}
+
+bool InputHandler::dragActive() const {
+    return dragActive_;
+}
+
+bool InputHandler::dragPending() const {
+    return dragPending_;
+}
+
+std::optional<chess::Square> InputHandler::dragSquare() const {
+    if (dragActive_) {
+        return dragSquare_;
+    }
+    return std::nullopt;
+}
+
+sf::Vector2f InputHandler::dragPosition() const {
+    return dragPos_;
+}
+
+void InputHandler::cancelDrag() {
+    dragPending_ = false;
+    dragActive_ = false;
+}
+
+// A press on a piece only "arms" a drag; the piece stays put until the mouse
+// has travelled DRAG_THRESHOLD_PX, so a plain click still just selects it.
+void InputHandler::startDrag(const chess::Square square, const sf::Vector2f pos) {
+    dragPending_ = true;
+    dragActive_ = false;
+    dragSquare_ = square;
+    dragPos_ = pos;
+    dragStart_ = pos;
+}
+
+void InputHandler::updateDrag(const sf::Vector2f pos) {
+    if (!dragPending_) {
+        return;
+    }
+    const float dx = pos.x - dragStart_.x;
+    const float dy = pos.y - dragStart_.y;
+    if (!dragActive_ && dx * dx + dy * dy >= DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) {
+        dragActive_ = true;
+    }
+    if (dragActive_) {
+        dragPos_ = pos;
+    }
+}
+
+// Letting go over a legal target plays the move. Letting go anywhere else
+// cancels the drag and leaves the piece selected, so you can still click a
+// target next.
+void InputHandler::completeDrag(const sf::Vector2f pos, const BoardLayout &layout) {
+    const bool wasActive = dragActive_;
+    const chess::Square from = dragSquare_;
+    cancelDrag();
+
+    if (!wasActive || boardLocked_ || isGameOver() || game_.isReviewing() ||
+        awaitingPromotion_ || !selected_.has_value() || selected_.value() != from) {
+        return;
+    }
+
+    const chess::Square target = BoardCoords::screenToSquare(pos, layout);
+    if (!target.is_valid()) {
+        return;
+    }
+    for (const chess::Square &legal: legalDestinations_) {
+        if (legal == target) {
+            attemptMove(from, target, pos);
+            return;
+        }
+    }
+}
+
+void InputHandler::notifyMovePlayed(const chess::Square from, const chess::Square to,
+                                    const std::optional<sf::Vector2f> startPos) {
+    if (onMovePlayed_) {
+        onMovePlayed_({game_.board().at(to), from, to, startPos});
     }
 }
 
@@ -116,8 +226,11 @@ void InputHandler::choosePromotion(chess::PieceType type) {
 
     const MoveOutcome outcome = game_.tryMove(promotionFrom_, promotionTo_, type);
     if (outcome.status == MoveStatus::Played) {
+        const chess::Square from = promotionFrom_;
+        const chess::Square to = promotionTo_;
         playMoveSound(outcome.capture);
         clearSelection();
+        notifyMovePlayed(from, to, std::nullopt);
     }
 }
 
@@ -127,7 +240,11 @@ void InputHandler::selectSquare(const chess::Square square) {
 }
 
 void InputHandler::handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &layout) {
-    if (isGameOver() || game_.isReviewing()) {
+    // A fresh press ends any earlier drag (for instance one whose release
+    // was swallowed by a dialog).
+    cancelDrag();
+
+    if (isGameOver() || game_.isReviewing() || boardLocked_) {
         return;
     }
 
@@ -138,37 +255,39 @@ void InputHandler::handleMouseClick(sf::Vector2i pixelPos, const BoardLayout &la
     const sf::Vector2f boardLocalPos = window_.mapPixelToCoords(pixelPos, gameView_);
     const chess::Square clicked = BoardCoords::screenToSquare(boardLocalPos, layout);
 
+    // Clicks off the board do nothing.
     if (!clicked.is_valid()) {
-        clearSelection();
-        return;
-    }
-
-    if (!selected_.has_value()) {
-        const chess::Piece piece = game_.board().at(clicked);
-
-        if (piece == chess::Piece::NONE || piece.color() != game_.board().sideToMove()) {
-            return;
-        }
-
-        selectSquare(clicked);
-        return;
-    }
-
-    if (clicked == selected_.value()) {
-        clearSelection();
         return;
     }
 
     const chess::Piece clickedPiece = game_.board().at(clicked);
-    if (clickedPiece != chess::Piece::NONE && clickedPiece.color() == game_.board().sideToMove()) {
-        selectSquare(clicked);
+    const bool ownPiece = clickedPiece != chess::Piece::NONE &&
+                          clickedPiece.color() == game_.board().sideToMove();
+
+    if (selected_.has_value()) {
+        // A legal target plays the move.
+        for (const chess::Square &legal: legalDestinations_) {
+            if (legal == clicked) {
+                attemptMove(selected_.value(), clicked);
+                return;
+            }
+        }
+        if (!ownPiece) {
+            clearSelection();   // anywhere else puts the piece down
+            return;
+        }
+    } else if (!ownPiece) {
         return;
     }
 
-    attemptMove(selected_.value(), clicked);
+    // Own piece: select it (also when it is already selected), and arm a
+    // drag so it can be carried to a target.
+    selectSquare(clicked);
+    startDrag(clicked, boardLocalPos);
 }
 
-void InputHandler::attemptMove(chess::Square from, chess::Square to) {
+void InputHandler::attemptMove(chess::Square from, chess::Square to,
+                               const std::optional<sf::Vector2f> startPos) {
     const MoveOutcome outcome = game_.tryMove(from, to);
 
     switch (outcome.status) {
@@ -183,11 +302,13 @@ void InputHandler::attemptMove(chess::Square from, chess::Square to) {
         case MoveStatus::Played:
             playMoveSound(outcome.capture);
             clearSelection();
+            notifyMovePlayed(from, to, startPos);
             break;
     }
 }
 
 void InputHandler::cancelSelection() {
+    cancelDrag();
     clearSelection();
 }
 
@@ -213,7 +334,10 @@ void InputHandler::handleKeyPress(sf::Keyboard::Key key) {
             stepReview(key);
             return;
         case sf::Keyboard::Key::F:
-            boardFlipped_ = !boardFlipped_;
+            // With auto-flip the board always faces the side to move.
+            if (!config_.autoFlip) {
+                boardFlipped_ = !boardFlipped_;
+            }
             return;
         case sf::Keyboard::Key::F11:
             toggleFullscreen();

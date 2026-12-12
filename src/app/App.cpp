@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <optional>
+#include <algorithm>
 #include <vector>
 #include <utility>
 #include <string>
@@ -21,10 +22,12 @@
 #include "../../include/render/ClockRenderer.hpp"
 #include "../../include/render/PieceRenderer.hpp"
 #include "../../include/core/Game.hpp"
+#include "../../include/core/Animation.hpp"
 #include "../../include/core/Clock.hpp"
 #include "../../include/core/Pgn.hpp"
 #include "../../include/core/SaveGame.hpp"
 #include "../../include/core/TimeControl.hpp"
+#include "../../include/input/BoardCoords.hpp"
 #include "../../include/input/InputHandler.hpp"
 #include "../../include/render/PromotionRenderer.hpp"
 #include "../../include/render/GameOverRenderer.hpp"
@@ -218,6 +221,36 @@ int main() {
     std::optional<Clock> clock;          // empty for an untimed game
     std::size_t lastClockPly = 0;
     sf::Clock wallClock;
+
+    // ---- Animation ---------------------------------------------------------
+    anim::SlideAnimation slideAnim;
+    anim::FlipAnimation flipAnim;
+    bool pendingFlip = false;   // a move was played; turn the board once its slide ends
+    auto nowMs = [&]() -> std::int64_t { return wallClock.getElapsedTime().asMilliseconds(); };
+    auto resetAnimations = [&]() {
+        slideAnim.clear();
+        flipAnim.cancel();
+        pendingFlip = false;
+    };
+
+    // Every move a player makes slides its piece into place (from where the
+    // mouse let go, for a drag) and, in a two-player game, queues a board turn.
+    inputHandler.setOnMovePlayed([&](const InputHandler::MovePlayed &move) {
+        if (!config.reducedMotion) {
+            const BoardLayout current = BoardLayout::compute(window.getSize(), inputHandler.boardFlipped());
+            auto centreOf = [&](chess::Square sq) {
+                const sf::Vector2f topLeft = BoardCoords::squareToScreen(sq, current);
+                return anim::Point{topLeft.x + current.squareSize / 2.f, topLeft.y + current.squareSize / 2.f};
+            };
+            const anim::Point from = move.startPos ? anim::Point{move.startPos->x, move.startPos->y}
+                                                   : centreOf(move.from);
+            slideAnim.start({from, centreOf(move.to), move.piece, move.to}, nowMs());
+            inputHandler.setBoardLocked(true);
+        }
+        if (config.autoFlip && !game.isOver()) {
+            pendingFlip = true;
+        }
+    });
     bool saveExists = false;
     bool confirmReplaceSave = false;   // "start a new game over your saved one?"
 
@@ -268,6 +301,7 @@ int main() {
 
     // Begins a fresh game with the chosen time control.
     auto startNewGame = [&]() {
+        resetAnimations();
         game.newGame();
         inputHandler.cancelSelection();
         gameOverRenderer.reset();
@@ -282,6 +316,12 @@ int main() {
     moveHistoryPanel.setMoves(game.moveText());
 
     while (window.isOpen()) {
+        // The board ignores presses while a piece slides or the board turns.
+        {
+            const std::int64_t t = nowMs();
+            inputHandler.setBoardLocked(slideAnim.active(t) || flipAnim.active(t));
+        }
+
         while (const std::optional event = window.pollEvent()) {
             if (event->is<sf::Event::Resized>()) {
                 updateView(window, gameView);
@@ -371,6 +411,7 @@ int main() {
                             clock->setActive(game.board().sideToMove());
                         }
                         lastClockPly = game.plyCount();
+                        resetAnimations();
                         inputHandler.cancelSelection();
                         gameOverRenderer.reset();
                         modal = Modal::None;
@@ -486,7 +527,7 @@ int main() {
             }
 
             // The game-over screen takes the mouse until it is dismissed.
-            if (gameOverRenderer.visible()) {
+            if (gameOverRenderer.visible() && !slideAnim.active(nowMs())) {
                 if (const auto *click = event->getIf<sf::Event::MouseButtonPressed>()) {
                     if (click->button == sf::Mouse::Button::Left) {
                         const sf::Vector2f pos = window.mapPixelToCoords(click->position, gameView);
@@ -566,7 +607,9 @@ int main() {
                 if (mouseButtonPressed->button == sf::Mouse::Button::Left) {
                     const sf::Vector2f boardLocalPos =
                             window.mapPixelToCoords(mouseButtonPressed->position, gameView);
-                    promotionRenderer.handleClick(boardLocalPos);
+                    if (!slideAnim.active(nowMs())) {
+                        promotionRenderer.handleClick(boardLocalPos);
+                    }
 
                     // Clicking a move in the history reviews that position.
                     const MoveHistoryPanel::Hit hit = moveHistoryPanel.hitTest(boardLocalPos);
@@ -577,6 +620,41 @@ int main() {
                         game.setReviewPly(hit.ply);
                         inputHandler.cancelSelection();
                     }
+                }
+            }
+        }
+
+        const std::int64_t frameNow = nowMs();
+
+        // If the button came up somewhere the game never heard about, drop
+        // the drag rather than leave a piece stuck to the mouse.
+        if (inputHandler.dragPending() && !sf::Mouse::isButtonPressed(sf::Mouse::Button::Left)) {
+            inputHandler.cancelDrag();
+        }
+
+        // Board turn (two-player games). It waits for the move's slide to
+        // land, then runs: pause, narrow, swap sides at the middle, widen.
+        if (screen == Screen::Playing) {
+            if (pendingFlip && !slideAnim.active(frameNow)) {
+                flipAnim.cancel();
+                pendingFlip = false;
+                const bool target = game.board().sideToMove() == chess::Color::BLACK;
+                if (config.reducedMotion) {
+                    inputHandler.setBoardFlipped(target);
+                } else {
+                    flipAnim.start(frameNow, target);
+                }
+            }
+            if (const auto orientation = flipAnim.update(frameNow)) {
+                inputHandler.setBoardFlipped(*orientation);
+            }
+            // Safety net: whatever happened, when nothing is moving the board
+            // faces the side to move.
+            if (config.autoFlip && !flipAnim.active(frameNow) && !pendingFlip &&
+                !slideAnim.active(frameNow) && !game.isReviewing() && !game.isOver()) {
+                const bool correct = game.board().sideToMove() == chess::Color::BLACK;
+                if (inputHandler.boardFlipped() != correct) {
+                    inputHandler.setBoardFlipped(correct);
                 }
             }
         }
@@ -596,8 +674,8 @@ int main() {
             }
             lastClockPly = ply;
 
-            if (modal == Modal::None && !game.isOver()) {
-                clock->tick(wallClock.getElapsedTime().asMilliseconds());
+            if (modal == Modal::None && !game.isOver() && !slideAnim.active(frameNow)) {
+                clock->tick(frameNow);
                 if (const auto flagged = clock->flagged()) {
                     game.endOnTime(*flagged);
                     inputHandler.cancelSelection();
@@ -634,6 +712,29 @@ int main() {
 
         window.clear(theme::BG);
 
+        const bool flipping = flipAnim.active(frameNow);
+        const bool sliding = slideAnim.active(frameNow);
+
+        // A piece that is sliding in, or lifted by the mouse, is drawn on its
+        // own, so its square is left empty here.
+        std::vector<chess::Square> hidden = slideAnim.suppressed(frameNow);
+        if (const auto dragged = inputHandler.dragSquare()) {
+            hidden.push_back(*dragged);
+        }
+
+        // During a board turn the board is drawn narrower, around its own
+        // centre, and darkened; pieces slides and drags are not drawn.
+        if (flipping) {
+            const float s = flipAnim.scale(frameNow);
+            const float w = static_cast<float>(window.getSize().x);
+            const float h = static_cast<float>(window.getSize().y);
+            const float centreX = layout.boardOrigin.x + layout.boardSize / 2.f;
+            sf::View squashed = gameView;
+            squashed.setSize({w / s, h});
+            squashed.setCenter({centreX - (centreX - w / 2.f) / s, h / 2.f});
+            window.setView(squashed);
+        }
+
         boardRenderer.drawBoard(
             window,
             layout,
@@ -641,6 +742,25 @@ int main() {
             inputHandler.legalDestinations(),
             inputHandler.legalCaptures()
         );
+
+        pieceRenderer.drawPieces(window, layout, hidden);
+
+        if (flipping) {
+            const float k = (1.f - (flipAnim.scale(frameNow) - anim::FLIP_MIN_SCALE) /
+                                   (1.f - anim::FLIP_MIN_SCALE)) * 90.f;
+            if (k > 1.f) {
+                sf::RectangleShape veil({layout.boardSize, layout.boardSize});
+                veil.setPosition(layout.boardOrigin);
+                veil.setFillColor(sf::Color(0, 0, 0, static_cast<std::uint8_t>(std::min(90.f, k))));
+                window.draw(veil);
+            }
+            window.setView(gameView);
+        } else if (sliding) {
+            for (const anim::SlideItem &item: slideAnim.items()) {
+                const anim::Point at = slideAnim.position(item, frameNow);
+                pieceRenderer.drawPieceAt(window, layout, item.piece, {at.x, at.y});
+            }
+        }
 
         // Each tray shows what its owner has captured. The side at the
         // bottom of the board owns the bottom tray.
@@ -671,17 +791,29 @@ int main() {
             window.mapPixelToCoords(sf::Mouse::getPosition(window), gameView)
         );
 
-        pieceRenderer.drawPieces(window, layout);
-
-        promotionRenderer.drawPromotion(window, layout);
+        if (!sliding) {
+            promotionRenderer.drawPromotion(window, layout);
+        }
 
         const sf::Vector2f mouse = window.mapPixelToCoords(sf::Mouse::getPosition(window), gameView);
 
         actionBar.draw(window, layout, mouse, {!game.isOver(), game.plyCount() > 0});
 
+        // The piece being carried by the mouse is drawn above the board and the
+        // buttons, below dialogs.
+        if (!flipping) {
+            if (const auto dragged = inputHandler.dragSquare()) {
+                pieceRenderer.drawPieceAt(window, layout, game.board().at(*dragged),
+                                          inputHandler.dragPosition());
+            }
+        }
+
         toast.draw(window, layout);
 
-        gameOverRenderer.drawGameOver(window, layout, mouse);
+        // The result screen waits until the last piece has landed.
+        if (!sliding) {
+            gameOverRenderer.drawGameOver(window, layout, mouse);
+        }
 
         switch (modal) {
             case Modal::ConfirmResign:

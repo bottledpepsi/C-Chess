@@ -115,6 +115,14 @@ Config Config::load(const std::string &path) {
         config.boardTheme = it->second;
     }
 
+    if (const auto it = values.find("reduced_motion"); it != values.end()) {
+        config.reducedMotion = toBool(it->second, config.reducedMotion);
+    }
+
+    if (const auto it = values.find("auto_flip"); it != values.end()) {
+        config.autoFlip = toBool(it->second, config.autoFlip);
+    }
+
     if (const auto it = values.find("volume"); it != values.end()) {
         config.volume = std::min(toUInt(it->second, config.volume), 100u);
     }
