@@ -121,7 +121,9 @@ namespace {
     constexpr float MENU_BUTTON_Y = 134.f;
     constexpr float MENU_BUTTON_H = 40.f;
     constexpr float MENU_BUTTON_GAP = 10.f;
-    constexpr float MENU_H = MENU_BUTTON_Y + 2.f * MENU_BUTTON_H + MENU_BUTTON_GAP + MENU_PAD;
+    constexpr float MENU_BUTTONS = 3.f;   // Save & Quit, Preferences, Resume
+    constexpr float MENU_H = MENU_BUTTON_Y + MENU_BUTTONS * MENU_BUTTON_H +
+                             (MENU_BUTTONS - 1.f) * MENU_BUTTON_GAP + MENU_PAD;
 }
 
 sf::FloatRect Overlays::menuBox(const BoardLayout &layout, sf::Vector2u windowSize) const {
@@ -159,7 +161,8 @@ float Overlays::volumeAt(float mouseX, const BoardLayout &layout, sf::Vector2u w
 Overlays::MenuHit Overlays::hitGameMenu(sf::Vector2f mouse, const BoardLayout &layout,
                                         sf::Vector2u windowSize) const {
     if (menuButton(0, layout, windowSize).contains(mouse)) return MenuHit::MainMenu;
-    if (menuButton(1, layout, windowSize).contains(mouse)) return MenuHit::Resume;
+    if (menuButton(1, layout, windowSize).contains(mouse)) return MenuHit::Preferences;
+    if (menuButton(2, layout, windowSize).contains(mouse)) return MenuHit::Resume;
     return MenuHit::None;
 }
 
@@ -196,6 +199,9 @@ void Overlays::drawGameMenu(sf::RenderTarget &target, const BoardLayout &layout,
     ui::drawButton(target, font, first, mainMenuLabel, sf::Color(65, 115, 65), true,
                    first.contains(mouse), false, s, 15);
     const sf::FloatRect second = menuButton(1, layout, windowSize);
-    ui::drawButton(target, font, second, "Resume", sf::Color(70, 70, 80), true,
+    ui::drawButton(target, font, second, "Preferences", sf::Color(70, 70, 80), true,
                    second.contains(mouse), false, s, 15);
+    const sf::FloatRect third = menuButton(2, layout, windowSize);
+    ui::drawButton(target, font, third, "Resume", sf::Color(70, 70, 80), true,
+                   third.contains(mouse), false, s, 15);
 }

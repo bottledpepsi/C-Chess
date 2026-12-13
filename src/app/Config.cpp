@@ -127,6 +127,10 @@ Config Config::load(const std::string &path) {
         config.volume = std::min(toUInt(it->second, config.volume), 100u);
     }
 
+    if (const auto it = values.find("sound_enabled"); it != values.end()) {
+        config.soundEnabled = toBool(it->second, config.soundEnabled);
+    }
+
     if (const auto it = values.find("website_url"); it != values.end()) {
         config.websiteUrl = it->second;
     }
@@ -181,4 +185,12 @@ bool Config::saveBoardTheme(const std::string &theme, const std::string &path) {
 
 bool Config::saveVolume(unsigned int volume, const std::string &path) {
     return saveSetting(path, "sound", "volume", std::to_string(std::min(volume, 100u)));
+}
+
+bool Config::saveSoundEnabled(bool enabled, const std::string &path) {
+    return saveSetting(path, "sound", "sound_enabled", enabled ? "true" : "false");
+}
+
+bool Config::saveReducedMotion(bool reduced, const std::string &path) {
+    return saveSetting(path, "motion", "reduced_motion", reduced ? "true" : "false");
 }

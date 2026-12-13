@@ -7,7 +7,9 @@
 
 #include "../app/AssetManager.hpp"
 
-// Preferences: pick the board colours. Changes apply as soon as you click.
+// Preferences, laid out as cards like the Python game: board colours, sound
+// (on/off switch and volume) and motion. Every change applies as soon as you
+// make it.
 class PreferencesScreen {
 public:
     enum class Action {
@@ -15,10 +17,13 @@ public:
         Back,
         ThemeChanged,
         VolumeChanged,      // while the slider is being dragged
-        VolumeCommitted     // dropped, or changed with the keyboard: save it
+        VolumeCommitted,    // dropped, or changed with the keyboard: save it
+        SoundToggled,
+        MotionToggled
     };
 
-    PreferencesScreen(AssetManager &assets, const std::string &currentTheme, float volume);
+    PreferencesScreen(AssetManager &assets, const std::string &currentTheme, float volume,
+                      bool soundEnabled, bool reducedMotion);
 
     Action handleClick(sf::Vector2f mouse, sf::Vector2u windowSize);
 
@@ -31,6 +36,13 @@ public:
     // 0..1
     float volume() const;
 
+    bool soundEnabled() const;
+
+    bool reducedMotion() const;
+
+    // Brings the slider in line with a volume changed elsewhere (the game menu).
+    void setVolume(float volume);
+
     // Mouse movement and button release, for dragging the volume slider.
     Action handleMove(sf::Vector2f mouse, sf::Vector2u windowSize);
 
@@ -42,16 +54,31 @@ private:
         std::string label;
     };
 
+    // Focus order: the four swatches, then these, then Back.
+    static constexpr int FOCUS_SOUND = 4;
+    static constexpr int FOCUS_VOLUME = 5;
+    static constexpr int FOCUS_MOTION = 6;
+    static constexpr int FOCUS_BACK = 7;
+    static constexpr int FOCUS_COUNT = 8;
+
     AssetManager &assets_;
     std::vector<Choice> choices_;
     std::size_t selected_ = 0;
-    int focus_ = -1;   // 0..choices-1 swatches, then the volume slider, then Back
+    int focus_ = -1;
     float volume_ = 1.f;
+    bool soundEnabled_ = true;
+    bool reducedMotion_ = false;
     bool draggingVolume_ = false;
 
-    sf::FloatRect volumeTrack(sf::Vector2u windowSize) const;
+    sf::FloatRect cardRect(std::size_t index, sf::Vector2u windowSize) const;
 
     sf::FloatRect swatchRect(std::size_t index, sf::Vector2u windowSize) const;
+
+    sf::FloatRect soundToggleRect(sf::Vector2u windowSize) const;
+
+    sf::FloatRect motionToggleRect(sf::Vector2u windowSize) const;
+
+    sf::FloatRect volumeTrack(sf::Vector2u windowSize) const;
 
     sf::FloatRect backRect(sf::Vector2u windowSize) const;
 };

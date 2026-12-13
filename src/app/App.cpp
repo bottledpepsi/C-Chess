@@ -91,7 +91,7 @@ void updateView(sf::RenderWindow &window, sf::View &view) {
 int main() {
     setWorkingDirectoryToExecutablePath();
 
-    const Config config = Config::load();
+    Config config = Config::load();
 
     AssetManager assets;
 
@@ -228,7 +228,16 @@ int main() {
 
     MenuScreen menuScreen(assets);
     TimeControlScreen timeControlScreen(assets);
-    PreferencesScreen preferencesScreen(assets, config.boardTheme, volume);
+    PreferencesScreen preferencesScreen(assets, config.boardTheme, volume,
+                                        config.soundEnabled, config.reducedMotion);
+    // Where "Back" on the Preferences screen leads: the main menu, or the
+    // game it was opened from.
+    Screen preferencesReturn = Screen::Menu;
+    auto openPreferences = [&](Screen from) {
+        preferencesReturn = from;
+        preferencesScreen.setVolume(volume);   // it may have changed in the game menu
+        screen = Screen::Preferences;
+    };
     menuScreen.setWebsite(isSafeWebUrl(config.websiteUrl) ? config.websiteUrl : "");
 
     // ---- Saved game ------------------------------------------------------
@@ -443,7 +452,7 @@ int main() {
                         screen = Screen::TimeControl;
                     }
                 } else if (menuAction == MenuScreen::Action::Preferences) {
-                    screen = Screen::Preferences;
+                    openPreferences(Screen::Menu);
                 } else if (menuAction == MenuScreen::Action::OpenWebsite) {
                     openUrl(config.websiteUrl);
                 } else if (menuAction == MenuScreen::Action::Quit) {
@@ -451,7 +460,18 @@ int main() {
                 }
 
                 if (prefAction == PreferencesScreen::Action::Back) {
-                    screen = Screen::Menu;
+                    screen = preferencesReturn;
+                } else if (prefAction == PreferencesScreen::Action::SoundToggled) {
+                    config.soundEnabled = preferencesScreen.soundEnabled();
+                    inputHandler.setMuted(!config.soundEnabled);
+                    Config::saveSoundEnabled(config.soundEnabled);
+                    inputHandler.previewSound();   // silent when turned off
+                } else if (prefAction == PreferencesScreen::Action::MotionToggled) {
+                    config.reducedMotion = preferencesScreen.reducedMotion();
+                    Config::saveReducedMotion(config.reducedMotion);
+                    if (config.reducedMotion) {
+                        resetAnimations();   // finish whatever was moving at once
+                    }
                 } else if (prefAction == PreferencesScreen::Action::VolumeChanged) {
                     applyVolume(preferencesScreen.volume());
                 } else if (prefAction == PreferencesScreen::Action::VolumeCommitted) {
@@ -515,6 +535,9 @@ int main() {
                                 refreshSaveCard();
                                 screen = Screen::Menu;
                                 modal = Modal::None;
+                            } else if (hit == Overlays::MenuHit::Preferences) {
+                                modal = Modal::None;
+                                openPreferences(Screen::Playing);
                             } else if (hit == Overlays::MenuHit::Resume) {
                                 modal = Modal::None;
                             }

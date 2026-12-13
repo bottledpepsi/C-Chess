@@ -12,7 +12,7 @@
 class Overlays {
 public:
     enum class ConfirmHit { None, Cancel, Confirm };
-    enum class MenuHit { None, Resume, MainMenu };
+    enum class MenuHit { None, Resume, Preferences, MainMenu };
 
     explicit Overlays(AssetManager &assets);
 

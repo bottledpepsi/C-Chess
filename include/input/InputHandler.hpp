@@ -96,6 +96,9 @@ public:
     // Plays the move sound once (so a volume change can be heard).
     void previewSound();
 
+    // Silences every sound effect (the Preferences "Sound Effects" switch).
+    void setMuted(bool muted);
+
     // Supplies a dedicated sound for Check, Checkmate or Draw. Without one,
     // that cue plays the capture sound, as in the Python game.
     void setCueSound(SoundCue cue, const sf::SoundBuffer &buffer);
@@ -113,6 +116,7 @@ private:
     // only if a sound file for them was supplied (see setCueSound).
     std::array<std::optional<sf::Sound>, SOUND_CUE_COUNT> cueSounds_;
     float volumePercent_ = 100.f;
+    bool muted_ = false;
 
     std::optional<chess::Square> selected_;
     bool fullscreen_ = false;

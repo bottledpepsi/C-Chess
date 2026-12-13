@@ -19,6 +19,9 @@ struct Config {
     // Sound volume, 0 (silent) to 100.
     unsigned int volume = 100;
 
+    // False silences every sound effect without touching the volume.
+    bool soundEnabled = true;
+
     // Pieces jump straight to their squares and the board turns without
     // animating (same as the Python game's "reduced motion").
     bool reducedMotion = false;
@@ -35,6 +38,12 @@ struct Config {
     // leaving everything else as it was. Returns false if the file could
     // not be written.
     static bool saveBoardTheme(const std::string &theme, const std::string &path = "config.toml");
+
+    // Rewrites the sound_enabled line of the config file (adding it if missing).
+    static bool saveSoundEnabled(bool enabled, const std::string &path = "config.toml");
+
+    // Rewrites the reduced_motion line of the config file (adding it if missing).
+    static bool saveReducedMotion(bool reduced, const std::string &path = "config.toml");
 
     // Rewrites the volume line of the config file (adding it if missing).
     static bool saveVolume(unsigned int volume, const std::string &path = "config.toml");

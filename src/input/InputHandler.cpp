@@ -24,6 +24,7 @@ InputHandler::InputHandler(Game &game,
     cueSounds_[static_cast<std::size_t>(SoundCue::Move)].emplace(moveSoundBuffer);
     cueSounds_[static_cast<std::size_t>(SoundCue::Capture)].emplace(captureSoundBuffer);
     setVolume(static_cast<float>(config.volume) / 100.f);
+    muted_ = !config.soundEnabled;
 }
 
 void InputHandler::setVolume(float volume) {
@@ -45,7 +46,14 @@ void InputHandler::previewSound() {
     playCue(SoundCue::Move);
 }
 
+void InputHandler::setMuted(const bool muted) {
+    muted_ = muted;
+}
+
 void InputHandler::playCue(SoundCue cue) {
+    if (muted_) {
+        return;
+    }
     // Cues with no sound of their own borrow another one's.
     while (!cueSounds_[static_cast<std::size_t>(cue)]) {
         cue = fallbackCue(cue);
