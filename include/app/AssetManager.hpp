@@ -30,6 +30,8 @@ public:
 
     sf::SoundBuffer &getSound(const std::string &name);
 
+    bool hasSound(const std::string &name) const;
+
     static unsigned int sharpCharacterSize(
         unsigned int baseCharacterSize,
         float pixelScale

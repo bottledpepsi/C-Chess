@@ -20,28 +20,43 @@ InputHandler::InputHandler(Game &game,
       window_(window),
       gameView_(gameView),
       config_(config),
-      moveSound_(moveSoundBuffer),
-      captureSound_(captureSoundBuffer),
       fullscreen_(config.startFullscreen) {
+    cueSounds_[static_cast<std::size_t>(SoundCue::Move)].emplace(moveSoundBuffer);
+    cueSounds_[static_cast<std::size_t>(SoundCue::Capture)].emplace(captureSoundBuffer);
     setVolume(static_cast<float>(config.volume) / 100.f);
 }
 
 void InputHandler::setVolume(float volume) {
-    const float percent = std::min(1.f, std::max(0.f, volume)) * 100.f;
-    moveSound_.setVolume(percent);
-    captureSound_.setVolume(percent);
+    volumePercent_ = std::min(1.f, std::max(0.f, volume)) * 100.f;
+    for (auto &sound: cueSounds_) {
+        if (sound) {
+            sound->setVolume(volumePercent_);
+        }
+    }
+}
+
+void InputHandler::setCueSound(const SoundCue cue, const sf::SoundBuffer &buffer) {
+    auto &slot = cueSounds_[static_cast<std::size_t>(cue)];
+    slot.emplace(buffer);
+    slot->setVolume(volumePercent_);
 }
 
 void InputHandler::previewSound() {
-    moveSound_.play();
+    playCue(SoundCue::Move);
 }
 
-void InputHandler::playMoveSound(const bool capture) {
-    if (capture) {
-        captureSound_.play();
-    } else {
-        moveSound_.play();
+void InputHandler::playCue(SoundCue cue) {
+    // Cues with no sound of their own borrow another one's.
+    while (!cueSounds_[static_cast<std::size_t>(cue)]) {
+        cue = fallbackCue(cue);
     }
+    cueSounds_[static_cast<std::size_t>(cue)]->play();
+}
+
+// Called right after a move was played, so the game already knows whether the
+// move gave check or ended the game.
+void InputHandler::playMoveSound(const MoveOutcome &outcome) {
+    playCue(cueForMove(outcome.capture, game_.inCheck(), game_.ending()));
 }
 
 const std::vector<std::string> &InputHandler::movesPlayed() const {
@@ -228,7 +243,7 @@ void InputHandler::choosePromotion(chess::PieceType type) {
     if (outcome.status == MoveStatus::Played) {
         const chess::Square from = promotionFrom_;
         const chess::Square to = promotionTo_;
-        playMoveSound(outcome.capture);
+        playMoveSound(outcome);
         clearSelection();
         notifyMovePlayed(from, to, std::nullopt);
     }
@@ -300,7 +315,7 @@ void InputHandler::attemptMove(chess::Square from, chess::Square to,
             promotionTo_ = to;
             break;
         case MoveStatus::Played:
-            playMoveSound(outcome.capture);
+            playMoveSound(outcome);
             clearSelection();
             notifyMovePlayed(from, to, startPos);
             break;

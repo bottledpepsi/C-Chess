@@ -78,6 +78,9 @@ public:
     // Pieces `capturer` has taken so far, in the order they were taken.
     std::vector<chess::Piece> capturedBy(chess::Color capturer) const;
 
+    // True if the side to move is in check.
+    bool inCheck() const;
+
     bool isOver() const;
 
     chess::GameResult result() const;

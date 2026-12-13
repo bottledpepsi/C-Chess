@@ -70,3 +70,7 @@ bool AssetManager::loadSound(
 sf::SoundBuffer &AssetManager::getSound(const std::string &name) {
     return sounds.at(name);
 }
+
+bool AssetManager::hasSound(const std::string &name) const {
+    return sounds.contains(name);
+}

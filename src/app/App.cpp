@@ -134,6 +134,18 @@ int main() {
         }
     }
 
+    // Optional: dedicated sounds for check, checkmate and drawn games. If a
+    // file is missing the game plays the capture sound instead, as the
+    // Python game does.
+    const std::vector<std::pair<std::string, std::string> > optionalSounds = {
+        {"check", "assets/audio/check.ogg"},
+        {"checkmate", "assets/audio/checkmate.ogg"},
+        {"draw", "assets/audio/draw.ogg"}
+    };
+    for (const auto &[name, path]: optionalSounds) {
+        assets.loadSound(name, path);
+    }
+
     sf::ContextSettings settings;
     settings.antiAliasingLevel = 8;
 
@@ -179,6 +191,9 @@ int main() {
         assets.getSound("capture"),
         config
     );
+    if (assets.hasSound("check")) inputHandler.setCueSound(SoundCue::Check, assets.getSound("check"));
+    if (assets.hasSound("checkmate")) inputHandler.setCueSound(SoundCue::Checkmate, assets.getSound("checkmate"));
+    if (assets.hasSound("draw")) inputHandler.setCueSound(SoundCue::Draw, assets.getSound("draw"));
     PromotionRenderer promotionRenderer(assets, inputHandler);
     GameOverRenderer gameOverRenderer(assets, game);
     ActionBar actionBar(assets);

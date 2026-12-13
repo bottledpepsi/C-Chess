@@ -27,6 +27,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         src/core/Pgn.cpp
         src/core/Clock.cpp
         src/core/Animation.cpp
+        src/core/SoundCue.cpp
+        include/core/SoundCue.hpp
         include/core/Animation.hpp
         include/core/Clock.hpp
         include/core/Pgn.hpp

@@ -316,6 +316,10 @@ bool Game::loadMoves(const std::vector<std::string> &uci) {
     return true;
 }
 
+bool Game::inCheck() const {
+    return board_.inCheck();
+}
+
 Ending Game::ending() const {
     if (forcedEnding_) {
         return *forcedEnding_;

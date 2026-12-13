@@ -3,6 +3,7 @@
 #include <SFML/Graphics.hpp>
 #include <SFML/Audio.hpp>
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <string>
@@ -10,6 +11,7 @@
 
 #include "../chess/chess.hpp"
 #include "../core/Game.hpp"
+#include "../core/SoundCue.hpp"
 #include "../app/Config.hpp"
 #include "../render/BoardLayout.hpp"
 
@@ -94,6 +96,10 @@ public:
     // Plays the move sound once (so a volume change can be heard).
     void previewSound();
 
+    // Supplies a dedicated sound for Check, Checkmate or Draw. Without one,
+    // that cue plays the capture sound, as in the Python game.
+    void setCueSound(SoundCue cue, const sf::SoundBuffer &buffer);
+
     // Switches between windowed and fullscreen (F11). Also used by the menus.
     void toggleFullscreen();
 
@@ -103,8 +109,10 @@ private:
     sf::View &gameView_;
     Config config_;
 
-    sf::Sound moveSound_;
-    sf::Sound captureSound_;
+    // One slot per SoundCue. Move and Capture are always filled; the others
+    // only if a sound file for them was supplied (see setCueSound).
+    std::array<std::optional<sf::Sound>, SOUND_CUE_COUNT> cueSounds_;
+    float volumePercent_ = 100.f;
 
     std::optional<chess::Square> selected_;
     bool fullscreen_ = false;
@@ -144,7 +152,9 @@ private:
 
     void stepReview(sf::Keyboard::Key key);
 
-    void playMoveSound(bool capture);
+    void playCue(SoundCue cue);
+
+    void playMoveSound(const MoveOutcome &outcome);
 
     void selectSquare(chess::Square square);
 };
