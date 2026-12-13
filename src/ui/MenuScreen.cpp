@@ -1,5 +1,6 @@
 #include "../../include/ui/MenuScreen.hpp"
 #include <algorithm>
+#include <cmath>
 
 #include "../../include/render/Draw.hpp"
 #include "../../include/render/Theme.hpp"
@@ -9,10 +10,16 @@ namespace {
     const sf::Color LINK(88, 166, 255);
     const sf::Color LINK_HOVER(150, 205, 255);
 
-    constexpr float CARD_W = 460.f;
-    constexpr float CARD_H = 72.f;
-    constexpr float CARD_GAP = 12.f;
-    constexpr float CARDS_TOP = 196.f;
+    // Design-pixel sizes. Everything is multiplied by the window scale.
+    constexpr float TITLE_SIZE = 56.f;
+    constexpr float MAIN_W = 400.f;
+    constexpr float MAIN_H = 64.f;
+    constexpr float MAIN_GAP = 14.f;
+    constexpr float SMALL_H = 48.f;
+    constexpr float SMALL_GAP = 14.f;
+    constexpr float HEADER_H = 112.f;     // title, bar and subtitle
+    constexpr float HEADER_GAP = 38.f;    // header to the first button
+    constexpr float ROW_GAP = 24.f;       // main stack to the small row
 }
 
 MenuScreen::MenuScreen(AssetManager &assets)
@@ -20,16 +27,17 @@ MenuScreen::MenuScreen(AssetManager &assets)
     rebuild(false, true, "");
 }
 
-// Top to bottom: continue what you had, start something new, settings, leave.
+// Top to bottom: continue what you had, start something new, then a small
+// row with settings and quit.
 void MenuScreen::rebuild(bool hasSave, bool readable, const std::string &detail) {
     items_.clear();
     if (hasSave) {
-        items_.push_back({Action::Resume, "Resume Game", detail, readable});
+        items_.push_back({Action::Resume, "Resume Game", detail, readable, false});
     }
-    items_.push_back({Action::PlayFriend, "Play a Friend", "Two players, one board", true});
-    items_.push_back({Action::None, "Play the Computer", "Coming soon", false});
-    items_.push_back({Action::Preferences, "Preferences", "Board colours", true});
-    items_.push_back({Action::Quit, "Quit", "Close the game", true});
+    items_.push_back({Action::PlayFriend, "Play a Friend", "Two players, one board", true, false});
+    items_.push_back({Action::None, "Play the Computer", "Coming soon", false, false});
+    items_.push_back({Action::Preferences, "Preferences", "", true, true});
+    items_.push_back({Action::Quit, "Quit", "", true, true});
     focus_ = -1;
 }
 
@@ -51,13 +59,58 @@ std::string MenuScreen::linkText() const {
     return scheme == std::string::npos ? websiteUrl_ : websiteUrl_.substr(scheme + 3);
 }
 
-sf::FloatRect MenuScreen::cardRect(std::size_t index, sf::Vector2u windowSize) const {
+int MenuScreen::primaryIndex() const {
+    for (std::size_t i = 0; i < items_.size(); ++i) {
+        if (!items_[i].secondary && items_[i].enabled) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+// The whole block (title, buttons) is centred as one piece, a little above
+// the middle so the website link at the bottom has room.
+MenuScreen::Layout MenuScreen::layout(sf::Vector2u windowSize) const {
     const float scale = ui::scaleFor(windowSize);
-    const float w = CARD_W * scale;
-    const float h = CARD_H * scale;
-    const float x = static_cast<float>(windowSize.x) / 2.f - w / 2.f;
-    const float y = CARDS_TOP * scale + static_cast<float>(index) * (h + CARD_GAP * scale);
-    return sf::FloatRect({x, y}, {w, h});
+    const float cx = static_cast<float>(windowSize.x) / 2.f;
+
+    std::size_t mainCount = 0, smallCount = 0;
+    for (const Item &item: items_) {
+        (item.secondary ? smallCount : mainCount)++;
+    }
+    const float stackH = static_cast<float>(mainCount) * MAIN_H +
+                         static_cast<float>(mainCount > 0 ? mainCount - 1 : 0) * MAIN_GAP;
+    const float totalH = HEADER_H + HEADER_GAP + stackH + (smallCount > 0 ? ROW_GAP + SMALL_H : 0.f);
+
+    const float top = std::max(24.f * scale,
+                               (static_cast<float>(windowSize.y) - totalH * scale) / 2.f - 14.f * scale);
+
+    Layout out;
+    out.title = {cx, top + 30.f * scale};
+    out.bar = sf::FloatRect({cx - 24.f * scale, top + 72.f * scale}, {48.f * scale, 4.f * scale});
+    out.subtitle = {cx, top + 100.f * scale};
+    out.notice = {cx, top + (HEADER_H + HEADER_GAP / 2.f - 2.f) * scale};
+
+    const float mainW = MAIN_W * scale;
+    const float mainLeft = cx - mainW / 2.f;
+    const float stackTop = top + (HEADER_H + HEADER_GAP) * scale;
+    const float smallTop = stackTop + (stackH + ROW_GAP) * scale;
+    const float smallW = (MAIN_W - SMALL_GAP) / 2.f * scale;
+
+    out.rects.reserve(items_.size());
+    std::size_t mainIndex = 0, smallIndex = 0;
+    for (const Item &item: items_) {
+        if (item.secondary) {
+            const float x = mainLeft + static_cast<float>(smallIndex) * (smallW + SMALL_GAP * scale);
+            out.rects.push_back(sf::FloatRect({x, smallTop}, {smallW, SMALL_H * scale}));
+            ++smallIndex;
+        } else {
+            const float y = stackTop + static_cast<float>(mainIndex) * (MAIN_H + MAIN_GAP) * scale;
+            out.rects.push_back(sf::FloatRect({mainLeft, y}, {mainW, MAIN_H * scale}));
+            ++mainIndex;
+        }
+    }
+    return out;
 }
 
 sf::FloatRect MenuScreen::linkRect(sf::Vector2u windowSize) const {
@@ -86,8 +139,9 @@ MenuScreen::Action MenuScreen::handleClick(sf::Vector2f mouse, sf::Vector2u wind
     if (!websiteUrl_.empty() && linkRect(windowSize).contains(mouse)) {
         return Action::OpenWebsite;
     }
+    const Layout where = layout(windowSize);
     for (std::size_t i = 0; i < items_.size(); ++i) {
-        if (items_[i].enabled && cardRect(i, windowSize).contains(mouse)) {
+        if (items_[i].enabled && where.rects[i].contains(mouse)) {
             return items_[i].action;
         }
     }
@@ -100,9 +154,11 @@ MenuScreen::Action MenuScreen::handleKey(sf::Keyboard::Key key, bool shift) {
             moveFocus(shift ? -1 : 1);
             break;
         case sf::Keyboard::Key::Down:
+        case sf::Keyboard::Key::Right:
             moveFocus(1);
             break;
         case sf::Keyboard::Key::Up:
+        case sf::Keyboard::Key::Left:
             moveFocus(-1);
             break;
         case sf::Keyboard::Key::Enter:
@@ -121,37 +177,45 @@ void MenuScreen::draw(sf::RenderTarget &target, sf::Vector2f mouse, sf::Vector2u
     const sf::Font &font = assets_.getFont("DejaVuSans");
     const float scale = ui::scaleFor(windowSize);
     const float cx = static_cast<float>(windowSize.x) / 2.f;
+    const Layout where = layout(windowSize);
 
-    draw::text(target, font, "C-Chess", draw::fontSize(48.f, scale), theme::MENU_ACCENT,
-               {cx, 78.f * scale}, draw::Anchor::Center, true);
-    draw::text(target, font, "Pick how you want to play", draw::fontSize(16.f, scale),
-               theme::MENU_TEXT_SUB, {cx, 122.f * scale}, draw::Anchor::Center);
+    // Title in two colours. Both halves are placed with the same origin, so
+    // they share one baseline; only the colour differs.
+    {
+        const unsigned int size = draw::fontSize(TITLE_SIZE, scale);
+        const sf::String full = "C-Chess";
+        sf::Text whole(font, full, size);
+        whole.setStyle(sf::Text::Bold);
+        const sf::FloatRect bounds = whole.getLocalBounds();
+        const sf::Vector2f origin = {std::round(where.title.x - bounds.size.x / 2.f - bounds.position.x),
+                                     std::round(where.title.y - bounds.size.y / 2.f - bounds.position.y)};
+        whole.setPosition(origin);
+        whole.setFillColor(theme::MENU_ACCENT);
+        target.draw(whole);
 
-    // Checker banner under the title, as in the Python menu.
-    const float cell = 14.f * scale;
-    const int cells = 20;
-    const float bannerX = cx - cell * static_cast<float>(cells) / 2.f;
-    for (int row = 0; row < 2; ++row) {
-        for (int col = 0; col < cells; ++col) {
-            const bool light = (row + col) % 2 == 0;
-            sf::RectangleShape square({cell, cell});
-            square.setPosition({bannerX + static_cast<float>(col) * cell,
-                                142.f * scale + static_cast<float>(row) * cell});
-            square.setFillColor(light ? sf::Color(238, 238, 210) : theme::MENU_ACCENT);
-            target.draw(square);
-        }
+        sf::Text lead(font, "C-", size);
+        lead.setStyle(sf::Text::Bold);
+        lead.setPosition(origin);
+        lead.setFillColor(theme::MENU_TEXT);
+        target.draw(lead);
     }
+
+    draw::roundedRect(target, where.bar, where.bar.size.y / 2.f, theme::MENU_ACCENT);
+    draw::text(target, font, "Pick how you want to play", draw::fontSize(15.f, scale),
+               theme::MENU_TEXT_SUB, where.subtitle, draw::Anchor::Center);
 
     if (!notice_.empty()) {
-        draw::text(target, font, notice_, draw::fontSize(14.f, scale), sf::Color(220, 140, 120),
-                   {cx, 178.f * scale}, draw::Anchor::Center);
+        draw::text(target, font, notice_, draw::fontSize(13.f, scale), sf::Color(220, 140, 120),
+                   where.notice, draw::Anchor::Center);
     }
 
+    const int primary = primaryIndex();
     for (std::size_t i = 0; i < items_.size(); ++i) {
-        const sf::FloatRect rect = cardRect(i, windowSize);
+        const sf::FloatRect &rect = where.rects[i];
         ui::drawCard(target, font, rect, items_[i].label, items_[i].sublabel,
                      items_[i].enabled, rect.contains(mouse),
-                     focus_ == static_cast<int>(i), scale);
+                     focus_ == static_cast<int>(i), scale,
+                     static_cast<int>(i) == primary);
     }
 
     // The website link: link-blue and underlined.

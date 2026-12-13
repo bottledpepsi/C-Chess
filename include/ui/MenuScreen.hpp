@@ -7,7 +7,8 @@
 
 #include "../app/AssetManager.hpp"
 
-// The main menu: a title, a column of cards and a link to the website.
+// The main menu: a title, a stack of main buttons, a row of smaller ones
+// (Preferences, Quit) and a link to the website.
 class MenuScreen {
 public:
     enum class Action {
@@ -45,6 +46,16 @@ private:
         std::string label;
         std::string sublabel;
         bool enabled;
+        bool secondary;  // drawn in the small row under the main stack
+    };
+
+    // Where everything sits for one window size.
+    struct Layout {
+        sf::Vector2f title;      // centre of the title line
+        sf::FloatRect bar;       // the short accent bar under the title
+        sf::Vector2f subtitle;
+        sf::Vector2f notice;
+        std::vector<sf::FloatRect> rects;  // one per item
     };
 
     AssetManager &assets_;
@@ -55,7 +66,10 @@ private:
 
     void rebuild(bool hasSave, bool readable, const std::string &detail);
 
-    sf::FloatRect cardRect(std::size_t index, sf::Vector2u windowSize) const;
+    Layout layout(sf::Vector2u windowSize) const;
+
+    // The first enabled main button gets the green emphasis.
+    int primaryIndex() const;
 
     sf::FloatRect linkRect(sf::Vector2u windowSize) const;
 

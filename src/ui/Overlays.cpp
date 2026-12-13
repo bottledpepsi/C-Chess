@@ -108,9 +108,25 @@ void Overlays::drawConfirm(sf::RenderTarget &target, sf::Vector2u windowSize, sf
                draw::Anchor::Center, true);
 }
 
+// The game menu is a narrow column with the same padding on every side.
+// Offsets are in design pixels, measured from the top of the box.
+namespace {
+    constexpr float MENU_W = 280.f;
+    constexpr float MENU_PAD = 24.f;
+    constexpr float MENU_TITLE_Y = 36.f;
+    constexpr float MENU_DIVIDER_Y = 62.f;
+    constexpr float MENU_VOLUME_LABEL_Y = 86.f;
+    constexpr float MENU_TRACK_Y = 98.f;
+    constexpr float MENU_TRACK_H = 20.f;
+    constexpr float MENU_BUTTON_Y = 134.f;
+    constexpr float MENU_BUTTON_H = 40.f;
+    constexpr float MENU_BUTTON_GAP = 10.f;
+    constexpr float MENU_H = MENU_BUTTON_Y + 2.f * MENU_BUTTON_H + MENU_BUTTON_GAP + MENU_PAD;
+}
+
 sf::FloatRect Overlays::menuBox(const BoardLayout &layout, sf::Vector2u windowSize) const {
     const float s = ui::scaleFor(windowSize);
-    const float w = 320.f * s, h = 300.f * s;
+    const float w = MENU_W * s, h = MENU_H * s;
     const float cx = layout.panelPosition.x / 2.f;  // centred over the board, not the panel
     return sf::FloatRect({cx - w / 2.f, static_cast<float>(windowSize.y) / 2.f - h / 2.f}, {w, h});
 }
@@ -118,17 +134,18 @@ sf::FloatRect Overlays::menuBox(const BoardLayout &layout, sf::Vector2u windowSi
 sf::FloatRect Overlays::menuButton(std::size_t index, const BoardLayout &layout, sf::Vector2u windowSize) const {
     const float s = ui::scaleFor(windowSize);
     const sf::FloatRect box = menuBox(layout, windowSize);
-    const float w = 250.f * s, h = 42.f * s, gap = 10.f * s;
-    return sf::FloatRect({box.position.x + box.size.x / 2.f - w / 2.f,
-                          box.position.y + 150.f * s + static_cast<float>(index) * (h + gap)}, {w, h});
+    const float h = MENU_BUTTON_H * s;
+    return sf::FloatRect({box.position.x + MENU_PAD * s,
+                          box.position.y + MENU_BUTTON_Y * s +
+                          static_cast<float>(index) * (h + MENU_BUTTON_GAP * s)},
+                         {box.size.x - 2.f * MENU_PAD * s, h});
 }
 
 sf::FloatRect Overlays::volumeTrack(const BoardLayout &layout, sf::Vector2u windowSize) const {
     const float s = ui::scaleFor(windowSize);
     const sf::FloatRect box = menuBox(layout, windowSize);
-    const float w = 250.f * s;
-    return sf::FloatRect({box.position.x + box.size.x / 2.f - w / 2.f, box.position.y + 114.f * s},
-                         {w, 20.f * s});
+    return sf::FloatRect({box.position.x + MENU_PAD * s, box.position.y + MENU_TRACK_Y * s},
+                         {box.size.x - 2.f * MENU_PAD * s, MENU_TRACK_H * s});
 }
 
 bool Overlays::onVolumeSlider(sf::Vector2f mouse, const BoardLayout &layout, sf::Vector2u windowSize) const {
@@ -158,23 +175,26 @@ void Overlays::drawGameMenu(sf::RenderTarget &target, const BoardLayout &layout,
 
     const float cx = box.position.x + box.size.x / 2.f;
     draw::text(target, font, "Game Menu", draw::fontSize(22.f, s), sf::Color(220, 220, 220),
-               {cx, box.position.y + 34.f * s}, draw::Anchor::Center, true);
-    draw::text(target, font, "What would you like to do?", draw::fontSize(13.f, s), sf::Color(150, 150, 150),
-               {cx, box.position.y + 60.f * s}, draw::Anchor::Center);
+               {cx, box.position.y + MENU_TITLE_Y * s}, draw::Anchor::Center, true);
+
+    sf::RectangleShape divider({box.size.x - 2.f * MENU_PAD * s, std::max(1.f, s)});
+    divider.setPosition({box.position.x + MENU_PAD * s, box.position.y + MENU_DIVIDER_Y * s});
+    divider.setFillColor(sf::Color(62, 62, 62));
+    target.draw(divider);
 
     // Volume
     const sf::FloatRect track = volumeTrack(layout, windowSize);
+    const float labelY = box.position.y + MENU_VOLUME_LABEL_Y * s;
     draw::text(target, font, "Volume", draw::fontSize(13.f, s), sf::Color(150, 150, 150),
-               {track.position.x, track.position.y - 16.f * s}, draw::Anchor::MidLeft);
+               {track.position.x, labelY}, draw::Anchor::MidLeft);
     draw::text(target, font, std::to_string(static_cast<int>(volume * 100.f + 0.5f)) + "%",
                draw::fontSize(13.f, s), sf::Color(220, 220, 220),
-               {track.position.x + track.size.x, track.position.y - 16.f * s},
-               draw::Anchor::MidRight, true);
+               {track.position.x + track.size.x, labelY}, draw::Anchor::MidRight, true);
     ui::drawSlider(target, track, volume, ui::sliderHit(track, mouse, s), draggingVolume, false, s);
 
     const sf::FloatRect first = menuButton(0, layout, windowSize);
     ui::drawButton(target, font, first, mainMenuLabel, sf::Color(65, 115, 65), true,
-                   first.contains(mouse), false, s, 16);
+                   first.contains(mouse), false, s, 15);
     const sf::FloatRect second = menuButton(1, layout, windowSize);
     ui::drawButton(target, font, second, "Resume", sf::Color(70, 70, 80), true,
                    second.contains(mouse), false, s, 15);

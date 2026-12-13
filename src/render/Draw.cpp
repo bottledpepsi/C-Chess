@@ -1,4 +1,5 @@
 #include "../../include/render/Draw.hpp"
+#include "../../include/render/RoundedRectPoints.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,52 +9,20 @@ namespace {
     class RoundedRectShape : public sf::Shape {
     public:
         RoundedRectShape(const sf::Vector2f size, const float radius)
-            : size_(size),
-              radius_(std::max(0.f, std::min({radius, size.x / 2.f, size.y / 2.f}))) {
+            : points_(draw::roundedRectPoints(size, radius)) {
             update();
         }
 
         std::size_t getPointCount() const override {
-            return radius_ > 0.f ? 4 * POINTS_PER_CORNER : 4;
+            return points_.size();
         }
 
         sf::Vector2f getPoint(const std::size_t index) const override {
-            if (radius_ <= 0.f) {
-                switch (index) {
-                    case 0: return {0.f, 0.f};
-                    case 1: return {size_.x, 0.f};
-                    case 2: return {size_.x, size_.y};
-                    default: return {0.f, size_.y};
-                }
-            }
-
-            // Corners run clockwise from the top-right one.
-            const std::size_t corner = index / POINTS_PER_CORNER;
-            const std::size_t step = index % POINTS_PER_CORNER;
-
-            const sf::Vector2f centres[4] = {
-                {size_.x - radius_, radius_},
-                {size_.x - radius_, size_.y - radius_},
-                {radius_, size_.y - radius_},
-                {radius_, radius_}
-            };
-
-            const float degrees = static_cast<float>(corner) * 90.f - 90.f +
-                                  90.f * static_cast<float>(step) /
-                                  static_cast<float>(POINTS_PER_CORNER - 1);
-            const float radians = degrees * std::numbers::pi_v<float> / 180.f;
-
-            return {
-                centres[corner].x + radius_ * std::cos(radians),
-                centres[corner].y + radius_ * std::sin(radians)
-            };
+            return points_[index];
         }
 
     private:
-        static constexpr std::size_t POINTS_PER_CORNER = 8;
-
-        sf::Vector2f size_;
-        float radius_;
+        std::vector<sf::Vector2f> points_;
     };
 }
 
