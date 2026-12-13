@@ -79,7 +79,16 @@ void InputHandler::handleEvent(const sf::Event &event, const BoardLayout &layout
 
     if (const auto *mouseButtonPressed = event.getIf<sf::Event::MouseButtonPressed>()) {
         if (mouseButtonPressed->button == sf::Mouse::Button::Left) {
+            // Any click on the board wipes the arrows, even one that does nothing.
+            const sf::Vector2f pos = window_.mapPixelToCoords(mouseButtonPressed->position, gameView_);
+            if (BoardCoords::screenToSquare(pos, layout).is_valid()) {
+                clearArrows();
+            }
             handleMouseClick(mouseButtonPressed->position, layout);
+        } else if (mouseButtonPressed->button == sf::Mouse::Button::Right) {
+            const sf::Vector2f pos = window_.mapPixelToCoords(mouseButtonPressed->position, gameView_);
+            const chess::Square square = BoardCoords::screenToSquare(pos, layout);
+            arrowStart_ = square.is_valid() ? std::optional<chess::Square>(square) : std::nullopt;
         }
         return;
     }
@@ -92,6 +101,13 @@ void InputHandler::handleEvent(const sf::Event &event, const BoardLayout &layout
     if (const auto *mouseButtonReleased = event.getIf<sf::Event::MouseButtonReleased>()) {
         if (mouseButtonReleased->button == sf::Mouse::Button::Left) {
             completeDrag(window_.mapPixelToCoords(mouseButtonReleased->position, gameView_), layout);
+        } else if (mouseButtonReleased->button == sf::Mouse::Button::Right && arrowStart_) {
+            const sf::Vector2f pos = window_.mapPixelToCoords(mouseButtonReleased->position, gameView_);
+            const chess::Square end = BoardCoords::screenToSquare(pos, layout);
+            if (end.is_valid()) {
+                arrows_.add(*arrowStart_, end);   // ignored if it ends where it began
+            }
+            arrowStart_.reset();
         }
         return;
     }
@@ -100,6 +116,15 @@ void InputHandler::handleEvent(const sf::Event &event, const BoardLayout &layout
         handleKeyPress(keyPressed->code);
         return;
     }
+}
+
+const ArrowSet &InputHandler::arrows() const {
+    return arrows_;
+}
+
+void InputHandler::clearArrows() {
+    arrows_.clear();
+    arrowStart_.reset();
 }
 
 void InputHandler::setOnMovePlayed(std::function<void(const MovePlayed &)> callback) {

@@ -115,6 +115,10 @@ Config Config::load(const std::string &path) {
         config.boardTheme = it->second;
     }
 
+    if (const auto it = values.find("arrow_theme"); it != values.end()) {
+        config.arrowTheme = it->second;
+    }
+
     if (const auto it = values.find("reduced_motion"); it != values.end()) {
         config.reducedMotion = toBool(it->second, config.reducedMotion);
     }
@@ -193,4 +197,8 @@ bool Config::saveSoundEnabled(bool enabled, const std::string &path) {
 
 bool Config::saveReducedMotion(bool reduced, const std::string &path) {
     return saveSetting(path, "motion", "reduced_motion", reduced ? "true" : "false");
+}
+
+bool Config::saveArrowTheme(const std::string &theme, const std::string &path) {
+    return saveSetting(path, "board", "arrow_theme", "\"" + theme + "\"");
 }

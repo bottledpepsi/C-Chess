@@ -18,6 +18,7 @@
 #include "../../include/ui/PreferencesScreen.hpp"
 #include "../../include/ui/Toast.hpp"
 #include "../../include/ui/TimeControlScreen.hpp"
+#include "../../include/render/ArrowRenderer.hpp"
 #include "../../include/render/BoardRenderer.hpp"
 #include "../../include/render/ClockRenderer.hpp"
 #include "../../include/render/PieceRenderer.hpp"
@@ -200,6 +201,7 @@ int main() {
     Overlays overlays(assets);
     Toast toast(assets);
     ClockRenderer clockRenderer(assets);
+    ArrowRenderer arrowRenderer;
 
     window.setVerticalSyncEnabled(true);
 
@@ -228,7 +230,10 @@ int main() {
 
     MenuScreen menuScreen(assets);
     TimeControlScreen timeControlScreen(assets);
-    PreferencesScreen preferencesScreen(assets, config.boardTheme, volume,
+    if (!theme::isArrowTheme(config.arrowTheme)) {
+        config.arrowTheme = "blue";   // an unknown name in config.toml
+    }
+    PreferencesScreen preferencesScreen(assets, config.boardTheme, config.arrowTheme, volume,
                                         config.soundEnabled, config.reducedMotion);
     // Where "Back" on the Preferences screen leads: the main menu, or the
     // game it was opened from.
@@ -327,6 +332,7 @@ int main() {
     auto startNewGame = [&]() {
         resetAnimations();
         game.newGame();
+        inputHandler.clearArrows();
         inputHandler.cancelSelection();
         gameOverRenderer.reset();
         modal = Modal::None;
@@ -436,6 +442,7 @@ int main() {
                         }
                         lastClockPly = game.plyCount();
                         resetAnimations();
+                        inputHandler.clearArrows();
                         inputHandler.cancelSelection();
                         gameOverRenderer.reset();
                         modal = Modal::None;
@@ -461,6 +468,9 @@ int main() {
 
                 if (prefAction == PreferencesScreen::Action::Back) {
                     screen = preferencesReturn;
+                } else if (prefAction == PreferencesScreen::Action::ArrowThemeChanged) {
+                    config.arrowTheme = preferencesScreen.arrowTheme();
+                    Config::saveArrowTheme(config.arrowTheme);
                 } else if (prefAction == PreferencesScreen::Action::SoundToggled) {
                     config.soundEnabled = preferencesScreen.soundEnabled();
                     inputHandler.setMuted(!config.soundEnabled);
@@ -784,6 +794,8 @@ int main() {
         pieceRenderer.drawPieces(window, layout, hidden);
 
         if (flipping) {
+            // The arrows turn with the board.
+            arrowRenderer.draw(window, layout, inputHandler.arrows(), config.arrowTheme);
             const float k = (1.f - (flipAnim.scale(frameNow) - anim::FLIP_MIN_SCALE) /
                                    (1.f - anim::FLIP_MIN_SCALE)) * 90.f;
             if (k > 1.f) {
@@ -798,6 +810,9 @@ int main() {
                 const anim::Point at = slideAnim.position(item, frameNow);
                 pieceRenderer.drawPieceAt(window, layout, item.piece, {at.x, at.y});
             }
+        }
+        if (!flipping) {
+            arrowRenderer.draw(window, layout, inputHandler.arrows(), config.arrowTheme);
         }
 
         // Each tray shows what its owner has captured. The side at the

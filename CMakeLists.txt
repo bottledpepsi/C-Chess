@@ -28,6 +28,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         src/core/Clock.cpp
         src/core/Animation.cpp
         src/core/SoundCue.cpp
+        src/core/Arrows.cpp
+        include/core/Arrows.hpp
         include/core/SoundCue.hpp
         include/core/Animation.hpp
         include/core/Clock.hpp
@@ -52,6 +54,8 @@ add_executable(C_Chess MACOSX_BUNDLE
         include/ui/Toast.hpp
         src/app/App.cpp
         src/render/BoardRenderer.cpp
+        src/render/ArrowRenderer.cpp
+        include/render/ArrowRenderer.hpp
         include/render/BoardRenderer.hpp
         src/render/BoardLayout.cpp
         include/render/BoardLayout.hpp

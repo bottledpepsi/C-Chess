@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../chess/chess.hpp"
+#include "../core/Arrows.hpp"
 #include "../core/Game.hpp"
 #include "../core/SoundCue.hpp"
 #include "../app/Config.hpp"
@@ -96,6 +97,12 @@ public:
     // Plays the move sound once (so a volume change can be heard).
     void previewSound();
 
+    // The annotation arrows drawn with the right mouse button. A left click on
+    // the board clears them.
+    const ArrowSet &arrows() const;
+
+    void clearArrows();
+
     // Silences every sound effect (the Preferences "Sound Effects" switch).
     void setMuted(bool muted);
 
@@ -117,6 +124,9 @@ private:
     std::array<std::optional<sf::Sound>, SOUND_CUE_COUNT> cueSounds_;
     float volumePercent_ = 100.f;
     bool muted_ = false;
+
+    ArrowSet arrows_;
+    std::optional<chess::Square> arrowStart_;   // where the right button went down
 
     std::optional<chess::Square> selected_;
     bool fullscreen_ = false;

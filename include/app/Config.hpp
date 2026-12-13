@@ -16,6 +16,10 @@ struct Config {
     // One of: white_green (default), white_blue, white_red, colorblind_safe.
     std::string boardTheme = "white_green";
 
+    // Colour of the right-click annotation arrows: blue (default), yellow,
+    // green, white or black.
+    std::string arrowTheme = "blue";
+
     // Sound volume, 0 (silent) to 100.
     unsigned int volume = 100;
 
@@ -38,6 +42,9 @@ struct Config {
     // leaving everything else as it was. Returns false if the file could
     // not be written.
     static bool saveBoardTheme(const std::string &theme, const std::string &path = "config.toml");
+
+    // Rewrites the arrow_theme line of the config file (adding it if missing).
+    static bool saveArrowTheme(const std::string &theme, const std::string &path = "config.toml");
 
     // Rewrites the sound_enabled line of the config file (adding it if missing).
     static bool saveSoundEnabled(bool enabled, const std::string &path = "config.toml");

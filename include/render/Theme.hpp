@@ -58,6 +58,26 @@ namespace theme {
         return {{238, 238, 210}, {118, 150, 86}};
     }
 
+    // Annotation arrow colours (right-click arrows). Names and colours match
+    // the Python version's ARROW_THEMES; the alpha of 180 is part of the colour.
+    inline constexpr const char *ARROW_THEME_NAMES[] = {"blue", "yellow", "green", "white", "black"};
+
+    inline bool isArrowTheme(const std::string &name) {
+        for (const char *known: ARROW_THEME_NAMES) {
+            if (name == known) return true;
+        }
+        return false;
+    }
+
+    // Unknown names fall back to blue, the default.
+    inline sf::Color arrowColour(const std::string &name) {
+        if (name == "yellow") return {255, 200, 50, 180};
+        if (name == "green") return {100, 220, 80, 180};
+        if (name == "white") return {255, 255, 255, 180};
+        if (name == "black") return {40, 40, 40, 180};
+        return {0, 180, 255, 180};
+    }
+
     // Menu screens
     inline constexpr sf::Color MENU_BG{18, 18, 18};
     inline constexpr sf::Color MENU_ACCENT{118, 150, 86};
