@@ -2,6 +2,13 @@
 #include "../../include/input/BoardCoords.hpp"
 
 #include <algorithm>
+#include <iostream>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
 
 namespace {
     // Pixels the mouse must travel before a press becomes a drag. Below this a
@@ -420,6 +427,27 @@ void InputHandler::toggleFullscreen() {
     }
 
     window_.setVerticalSyncEnabled(true);
+
+    // Same debug dump used on startup (see logWindowInfo in App.cpp).
+    const sf::Vector2u size = window_.getSize();
+    const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
+    const sf::ContextSettings ctx = window_.getSettings();
+    std::cout << "[window] " << (fullscreen_ ? "fullscreen toggle" : "windowed toggle") << '\n'
+              << "  size:          " << size.x << " x " << size.y << '\n'
+              << "  desktop mode:  " << desktop.size.x << " x " << desktop.size.y
+              << " (" << desktop.bitsPerPixel << " bpp)\n"
+              << "  anti-aliasing: " << ctx.antiAliasingLevel << '\n'
+              << "  vsync:         enabled (set after create)\n";
+#if defined(_WIN32)
+    if (HDC hdc = GetDC(nullptr)) {
+        const int hz = GetDeviceCaps(hdc, VREFRESH);
+        ReleaseDC(nullptr, hdc);
+        std::cout << "  refresh rate:  " << hz << " Hz (primary display, Win32 VREFRESH)\n";
+    }
+#else
+    std::cout << "  refresh rate:  (not queried on this platform; VSync tracks the monitor)\n";
+#endif
+    std::cout << std::flush;
 }
 
 // Arrow keys walk through the game; End or Escape returns to the live position.
@@ -458,4 +486,14 @@ void InputHandler::clearSelection() {
     awaitingPromotion_ = false;
     promotionFrom_ = chess::Square::NO_SQ;
     promotionTo_ = chess::Square::NO_SQ;
+}
+
+void InputHandler::updateDragFromMouse() {
+    if (!dragPending_) {
+        return;
+    }
+    // Poll the real current mouse position (works at full refresh rate)
+    const sf::Vector2f pos = window_.mapPixelToCoords(
+        sf::Mouse::getPosition(window_), gameView_);
+    updateDrag(pos);   // re-uses existing logic (threshold + position)
 }

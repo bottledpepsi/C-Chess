@@ -71,9 +71,31 @@ void setWorkingDirectoryToExecutablePath() {
     }
 }
 
-// Resizes the view to always match the window 1:1 in pixels (no
-// letterboxing), so the window can be stretched freely. Layout of the
-// board and UI within that space is handled separately by BoardLayout.
+void logWindowInfo(const sf::RenderWindow &window, const char *reason) {
+    const sf::Vector2u size = window.getSize();
+    const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
+    const sf::ContextSettings ctx = window.getSettings();
+
+    std::cout << "[window] " << reason << '\n'
+              << "  size:          " << size.x << " x " << size.y << '\n'
+              << "  desktop mode:  " << desktop.size.x << " x " << desktop.size.y
+              << " (" << desktop.bitsPerPixel << " bpp)\n"
+              << "  anti-aliasing: " << ctx.antiAliasingLevel << '\n'
+              << "  vsync:         enabled (set after create)\n";
+
+#if defined(_WIN32)
+    // SFML 3.1 VideoMode has no refreshRate; query the primary display via GDI.
+    if (HDC hdc = GetDC(nullptr)) {
+        const int hz = GetDeviceCaps(hdc, VREFRESH);
+        ReleaseDC(nullptr, hdc);
+        std::cout << "  refresh rate:  " << hz << " Hz (primary display, Win32 VREFRESH)\n";
+    }
+#else
+    std::cout << "  refresh rate:  (not queried on this platform; VSync tracks the monitor)\n";
+#endif
+    std::cout << std::flush;
+}
+
 void updateView(sf::RenderWindow &window, sf::View &view) {
     const sf::Vector2u windowSize = window.getSize();
 
@@ -204,7 +226,8 @@ int main() {
     ArrowRenderer arrowRenderer;
 
     window.setVerticalSyncEnabled(true);
-
+    logWindowInfo(window, config.startFullscreen ? "startup (fullscreen)" : "startup (windowed)");
+    
     enum class Screen { Menu, TimeControl, Preferences, Playing };
     Screen screen = Screen::Menu;
 
@@ -678,6 +701,11 @@ int main() {
         // the drag rather than leave a piece stuck to the mouse.
         if (inputHandler.dragPending() && !sf::Mouse::isButtonPressed(sf::Mouse::Button::Left)) {
             inputHandler.cancelDrag();
+        }
+
+        // Keep the dragged piece locked to the mouse at full refresh rate
+        if (inputHandler.dragPending()) {
+            inputHandler.updateDragFromMouse();
         }
 
         // Board turn (two-player games). It waits for the move's slide to

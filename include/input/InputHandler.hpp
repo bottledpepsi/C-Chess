@@ -113,6 +113,9 @@ public:
     // Switches between windowed and fullscreen (F11). Also used by the menus.
     void toggleFullscreen();
 
+    // Call every frame while the left button is held.
+    void updateDragFromMouse();
+
 private:
     Game &game_;
     sf::RenderWindow &window_;
