@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Rendering - C-Chess Documentation</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <nav class="breadcrumbs"><a href="index.html">Documentation</a> &gt; Rendering</nav>
+
+    <h1>Rendering</h1>
+
+    <p>
+        Everything drawn with SFML lives in <code>include/render</code> and <code>src/render</code>.
+        Renderers are small, single-purpose classes; the application calls them in order each frame.
+    </p>
+
+    <h2>BoardLayout</h2>
+
+    <p>
+        <code>BoardLayout::compute(windowSize, flipped)</code> derives every rectangle the renderers
+        need from the window size: the board origin and square size, the two captured-piece trays, and
+        the move-history panel. It carries a <code>scale</code> factor (window size divided by the
+        design size) so the whole interface scales cleanly, and a <code>flipped</code> flag for the
+        Black-at-the-bottom orientation. Renderers multiply design pixels by <code>scale</code> rather
+        than hard-coding positions.
+    </p>
+
+    <h2>BoardRenderer</h2>
+
+    <ul>
+        <li><code>drawBoard(window, layout, selected, destinations, captures)</code> draws the squares, the file/rank labels, the highlight dot on legal destinations, the capture rings on capturable pieces, and the selection highlight.</li>
+        <li><code>setTheme(name)</code> switches the square colours; names come from <code>theme::boardColours</code> (see below).</li>
+    </ul>
+
+    <h2>PieceRenderer and piece textures</h2>
+
+    <p>
+        Pieces are images, not vectors. <code>PieceTextureKey.hpp</code> maps a
+        <code>chess::Piece</code> to the texture name registered in the
+        <code>AssetManager</code> - for example <code>w_knight</code> or <code>b_pawn</code> -
+        matching the PNG files in <code>assets/images</code>. An empty square maps to the empty string.
+    </p>
+
+    <h2>Other renderers</h2>
+
+    <table>
+        <tr><th>Renderer</th><th>Draws</th></tr>
+        <tr><td><code>ClockRenderer</code></td><td>The two clocks and the time-control display.</td></tr>
+        <tr><td><code>TrayRenderer</code></td><td>The captured-piece trays beside the board.</td></tr>
+        <tr><td><code>MoveHistoryPanel</code></td><td>The scrolling list of moves, with review selection and the "live" button.</td></tr>
+        <tr><td><code>ArrowRenderer</code></td><td>The right-click annotation arrows, including L-shaped knight arrows.</td></tr>
+        <tr><td><code>PromotionRenderer</code></td><td>The promotion choice overlay.</td></tr>
+        <tr><td><code>GameOverRenderer</code></td><td>The result banner when the game ends.</td></tr>
+        <tr><td><code>Draw.cpp</code></td><td>Low-level drawing helpers shared by the renderers.</td></tr>
+        <tr><td><code>RoundedRectPoints.hpp</code></td><td>Geometry for rounded rectangles used by panels and buttons.</td></tr>
+    </table>
+
+    <h2>Theme</h2>
+
+    <p>
+        <code>Theme.hpp</code> holds the colours and design-size constants shared by all renderers.
+        The values were copied from the Python version's <code>theme.py</code> so both games look the
+        same. Board themes selectable by the player (config key <code>board_theme</code>) are:
+    </p>
+
+    <ul>
+        <li><code>white_green</code> - the default</li>
+        <li><code>white_blue</code></li>
+        <li><code>white_red</code></li>
+        <li><code>colorblind_safe</code></li>
+    </ul>
+
+    <p>
+        Arrow colour (<code>arrowTheme</code>) can be blue (default), yellow, green, white or black.
+    </p>
+
+    <h2>Animation</h2>
+
+    <p>
+        Sliding pieces, the board turn and promotion effects are driven by
+        <code>core/Animation.hpp</code> (state only, no SFML). The renderer simply draws whatever
+        position the animation currently reports. With <code>reducedMotion</code> enabled in the
+        config, pieces jump straight to their squares and the board turns without animating.
+    </p>
+
+    <footer id="footer"></footer>
+    <script src="assets/footer.js"></script>
+</body>
+</html>

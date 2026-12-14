@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Input - C-Chess Documentation</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <nav class="breadcrumbs"><a href="index.html">Documentation</a> &gt; Input</nav>
+
+    <h1>Input</h1>
+
+    <p>
+        Input lives in <code>include/input</code> and <code>src/input</code>. Two classes are
+        involved: <code>InputHandler</code>, which turns SFML events into game actions, and
+        <code>BoardCoords</code>, which converts between pixels and squares.
+    </p>
+
+    <h2>BoardCoords</h2>
+
+    <p>A thin static helper used by the handler and by renderers:</p>
+
+    <ul>
+        <li><code>screenToSquare(boardLocalPos, layout)</code> - which square contains a point, or nothing.</li>
+        <li><code>squareToScreen(sq, layout)</code> - the centre of a square in pixels.</li>
+    </ul>
+
+    <p>
+        Both go through the <code>BoardLayout</code>, so they respect the window scale and the
+        flipped (Black-at-the-bottom) orientation.
+    </p>
+
+    <h2>InputHandler</h2>
+
+    <p>
+        The handler is constructed with the game, the window, the view, the move/capture sound
+        buffers and the current <code>Config</code>. It is driven by
+        <code>handleEvent(event, layout)</code> every frame.
+    </p>
+
+    <h3>Selecting and moving</h3>
+
+    <ul>
+        <li>A left click on a piece selects it; the legal destinations and capture rings are reported through <code>legalDestinations()</code> and <code>legalCaptures()</code>.</li>
+        <li>A left click on a highlighted square plays the move. Castling is treated as clicking the king's destination square (g1/c1), not the rook.</li>
+        <li>Promotions raise an overlay prompt; <code>choosePromotion(type)</code> completes the move.</li>
+    </ul>
+
+    <h3>Drag and drop</h3>
+
+    <ul>
+        <li>A piece is "lifted" once the mouse has moved a few pixels from where it was pressed (<code>dragPending()</code>, then <code>dragActive()</code>).</li>
+        <li>While held, <code>updateDragFromMouse()</code> must be called every frame so <code>dragPosition()</code> follows the cursor.</li>
+        <li>Releasing over a legal square plays the move; <code>cancelDrag()</code> drops it.</li>
+    </ul>
+
+    <h3>Annotation arrows</h3>
+
+    <ul>
+        <li>The right mouse button draws arrows (<code>ArrowSet</code> from <code>core/Arrows.hpp</code>); knight moves bend in an L to trace the knight's path.</li>
+        <li>A left click on the board clears the arrows (<code>clearArrows()</code>).</li>
+        <li>Arrow colour is the <code>arrowTheme</code> config entry.</li>
+    </ul>
+
+    <h3>Keyboard</h3>
+
+    <table>
+        <tr><th>Key</th><th>Action</th></tr>
+        <tr><td>F</td><td>Flip the board (Black at the bottom). With <code>autoFlip</code> on, the board turns after every move instead.</td></tr>
+        <tr><td>U</td><td>Undo the last move.</td></tr>
+        <tr><td>N</td><td>Start a new game.</td></tr>
+        <tr><td>Left / Right</td><td>Step backwards / forwards through the move history (review mode).</td></tr>
+        <tr><td>Home / End</td><td>Jump to the first / last position.</td></tr>
+        <tr><td>Escape</td><td>Leave review and return to the live game.</td></tr>
+        <tr><td>F11</td><td>Toggle fullscreen (<code>toggleFullscreen()</code>).</td></tr>
+    </table>
+
+    <h3>Locking and feedback</h3>
+
+    <ul>
+        <li><code>setBoardLocked(true)</code> ignores board presses while a piece is sliding or the board is turning, matching the Python game.</li>
+        <li>After every move a <code>MovePlayed</code> struct is delivered through the <code>setOnMovePlayed</code> callback so the screen can animate it.</li>
+        <li>Sound cues (Move, Capture, Check, Checkmate, Draw) are played by the handler; volume and mute come from the config. See <a href="game-logic.html">Game Logic</a> for the cue rules.</li>
+    </ul>
+
+    <footer id="footer"></footer>
+    <script src="assets/footer.js"></script>
+</body>
+</html>

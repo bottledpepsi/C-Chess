@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Architecture - C-Chess Documentation</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <nav class="breadcrumbs"><a href="index.html">Documentation</a> &gt; Architecture</nav>
+
+    <h1>Architecture</h1>
+
+    <p>
+        The source tree is split into folders by responsibility. The rule that keeps the code
+        maintainable is a strict dependency direction: <code>core</code> knows nothing about SFML,
+        everything else builds on top of it.
+    </p>
+
+    <h2>Folder layout</h2>
+
+    <table>
+        <tr><th>Folder</th><th>Purpose</th></tr>
+        <tr><td><code>include/chess</code>, <code>src/</code> (chess.hpp)</td><td>The vendored move-validation engine. A single-header chess library (MIT, disservin) that handles rules, move generation and notation.</td></tr>
+        <tr><td><code>include/core</code>, <code>src/core</code></td><td>Game rules and state wrapped around the engine, plus clock, save file, PGN, time controls, animation, arrows and sound cues. Deliberately free of SFML so it can be unit tested.</td></tr>
+        <tr><td><code>include/input</code>, <code>src/input</code></td><td>Mouse and keyboard handling, drag and drop, screen-to-square conversion. See <a href="input.html">Input</a>.</td></tr>
+        <tr><td><code>include/render</code>, <code>src/render</code></td><td>Everything drawn with SFML: board, pieces, clocks, panels, overlays. See <a href="rendering.html">Rendering</a>.</td></tr>
+        <tr><td><code>include/ui</code>, <code>src/ui</code></td><td>Menus and screens built from reusable widgets. See <a href="ui.html">User Interface</a>.</td></tr>
+        <tr><td><code>include/app</code>, <code>src/app</code></td><td>The application entry point, asset loading, configuration and browser linking.</td></tr>
+    </table>
+
+    <h2>The SFML boundary</h2>
+
+    <p>
+        Files under <code>core/</code> include <code>chess.hpp</code> and the standard library only -
+        never SFML. This is stated in the header of <code>Game.hpp</code> and makes the rules,
+        clock, save format and PGN code testable without a window or a graphics context.
+        SFML types appear only from <code>input/</code>, <code>render/</code>, <code>ui/</code> and
+        <code>app/</code> upwards.
+    </p>
+
+    <h2>How a frame works</h2>
+
+    <p>
+        <code>App.cpp</code> owns the <code>sf::RenderWindow</code>, the <code>Game</code>, the
+        <code>AssetManager</code> and the screen state. Each frame it polls events through the
+        <code>InputHandler</code>, ticks the clock, updates animations, and calls the renderers
+        and UI layers in order. The input handler reports moves through a
+        <code>MovePlayed</code> callback so the screen can start the matching animation.
+    </p>
+
+    <footer id="footer"></footer>
+    <script src="assets/footer.js"></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Save / Load - C-Chess Documentation</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <nav class="breadcrumbs"><a href="index.html">Documentation</a> &gt; Save / Load</nav>
+
+    <h1>Save / Load</h1>
+
+    <p>
+        Saving, loading and configuration live in <code>core/SaveGame.hpp</code>,
+        <code>core/Pgn.hpp</code> and <code>app/Config.hpp</code>. All three are free of SFML.
+    </p>
+
+    <h2>The save file</h2>
+
+    <p>A <code>SavedGame</code> holds:</p>
+
+    <ul>
+        <li><code>moves</code> - the UCI moves in order</li>
+        <li><code>timeControl</code> - a <code>TimeControl</code> key, or "none"</li>
+        <li><code>whiteMs</code> / <code>blackMs</code> - time left in milliseconds, or -1 for an untimed game</li>
+    </ul>
+
+    <p>
+        On disk it is plain text: a version header followed by one <code>key=value</code> line per
+        field (<code>serializeSave</code> / <code>parseSave</code>). A file this version does not
+        understand - wrong header, missing or malformed fields - parses to <code>nullopt</code>.
+    </p>
+
+    <p>
+        The file lives in the per-user C-Chess folder returned by <code>userDataDir()</code>; the
+        <code>CCHESS_DATA_DIR</code> environment variable overrides it (used by tests).
+        <code>writeSave</code> writes through a temporary file and a rename, so a crash cannot leave
+        half a save behind. <code>readSave</code> reports <code>Missing</code>, <code>Unreadable</code>
+        or <code>Ok</code>; <code>deleteSave()</code> removes it.
+    </p>
+
+    <h2>PGN export</h2>
+
+    <p>
+        <code>buildPgn(game, info)</code> writes a standard PGN: the seven-tag roster plus
+        TimeControl and Termination where they apply, then numbered SAN moves wrapped at 80 columns,
+        then the result. <code>pgnResult</code> derives the result ("1-0", "0-1", "1/2-1/2" or "*"
+        while unfinished) from how the game really ended, so resignations, agreed draws and time
+        losses are recorded properly.
+    </p>
+
+    <p>
+        <code>PgnInfo</code> supplies the tags (event, site, date, players, time control);
+        <code>todayPgnDate()</code> formats today's date as YYYY.MM.DD in local time.
+        <code>writePgnFile</code> writes into <code>&lt;user data dir&gt;/pgn/</code> with a
+        timestamped name and returns the path.
+    </p>
+
+    <h2>Configuration file</h2>
+
+    <p>
+        <code>Config::load("config.toml")</code> reads a small, flat subset of TOML from the file
+        next to the executable: <code>key = value</code> lines (ints, floats, bools, quoted
+        strings), "#" comments, blank lines, and "[section]" headers which are parsed but ignored -
+        keys are always looked up by their bare name. A missing file or a malformed value simply
+        leaves the default in place, so <code>load</code> always returns a usable <code>Config</code>.
+    </p>
+
+    <table>
+        <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+        <tr><td>windowWidth / windowHeight</td><td>852 / 766</td><td>Window size.</td></tr>
+        <tr><td>startFullscreen</td><td>false</td><td>Start in fullscreen.</td></tr>
+        <tr><td>boardTheme</td><td>white_green</td><td>Square colours; see <a href="rendering.html">Rendering</a>.</td></tr>
+        <tr><td>arrowTheme</td><td>blue</td><td>Annotation arrow colour.</td></tr>
+        <tr><td>volume</td><td>100</td><td>Sound volume, 0-100.</td></tr>
+        <tr><td>soundEnabled</td><td>true</td><td>Mutes every sound effect without touching the volume.</td></tr>
+        <tr><td>reducedMotion</td><td>false</td><td>No sliding pieces, no animated board turn.</td></tr>
+        <tr><td>autoFlip</td><td>true</td><td>Turn the board after each move in two-player games.</td></tr>
+        <tr><td>websiteUrl</td><td>bottledpepsi.github.io</td><td>Link shown on the main menu.</td></tr>
+    </table>
+
+    <p>
+        The Preferences screen writes settings back with the <code>Config::save*</code> helpers,
+        each of which rewrites a single line (adding it if missing) and leaves the rest of the file
+        untouched.
+    </p>
+
+    <footer id="footer"></footer>
+    <script src="assets/footer.js"></script>
+</body>
+</html>

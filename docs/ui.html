@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>User Interface - C-Chess Documentation</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <nav class="breadcrumbs"><a href="index.html">Documentation</a> &gt; User Interface</nav>
+
+    <h1>User Interface</h1>
+
+    <p>
+        Screens and dialogs live in <code>include/ui</code> and <code>src/ui</code>. They are built
+        from shared drawing code (<code>Widgets</code>, <code>Slider</code>) and follow the card
+        layout of the Python game. Screens report what the user did through an <code>Action</code>
+        enum; the application decides what to do next.
+    </p>
+
+    <h2>Screens</h2>
+
+    <table>
+        <tr><th>Class</th><th>Purpose</th></tr>
+        <tr><td><code>MenuScreen</code></td><td>The main menu: a title, a stack of main buttons, a row of smaller ones (Preferences, Quit) and the website link. Actions: Resume, PlayFriend, Preferences, Quit, OpenWebsite.</td></tr>
+        <tr><td><code>TimeControlScreen</code></td><td>"Choose a time control": a 3x2 grid of the six presets from <code>core/TimeControl.hpp</code>, plus Start Game and Back.</td></tr>
+        <tr><td><code>PreferencesScreen</code></td><td>Preferences laid out as cards: board colours, arrow colour, sound (on/off switch and volume slider) and motion. Every change applies as soon as it is made, and is written back to <code>config.toml</code> (see <a href="save-load.html">Save / Load</a>).</td></tr>
+    </table>
+
+    <h2>In-game controls</h2>
+
+    <table>
+        <tr><th>Class</th><th>Purpose</th></tr>
+        <tr><td><code>ActionBar</code></td><td>The row of small buttons in the top tray, right-aligned against the move history panel: Resign, Offer Draw, Export PGN, Menu.</td></tr>
+        <tr><td><code>Overlays</code></td><td>Modal dialogs drawn over the game: a Yes/Cancel confirmation and the in-game menu (Resume, Preferences, Main Menu).</td></tr>
+        <tr><td><code>Toast</code></td><td>A short message that fades out over the bottom of the board.</td></tr>
+    </table>
+
+    <h2>Shared widgets</h2>
+
+    <ul>
+        <li><code>Widgets.hpp</code> - the button and card drawing helpers every screen reuses.</li>
+        <li><code>Slider.hpp</code> - a horizontal slider (used for volume): <code>drawSlider</code> renders it with hover, drag and focus states; <code>sliderHit</code> and <code>sliderValue</code> turn mouse input into a 0..1 value clamped to the track.</li>
+    </ul>
+
+    <p>
+        All text uses the font registered in the <code>AssetManager</code> (see <a href="assets.html">Assets</a>),
+        and all positions come from the <code>BoardLayout</code> so every screen scales and flips
+        correctly (see <a href="rendering.html">Rendering</a>).
+    </p>
+
+    <footer id="footer"></footer>
+    <script src="assets/footer.js"></script>
+</body>
+</html>

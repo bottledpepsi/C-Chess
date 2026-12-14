@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Game Logic - C-Chess Documentation</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <nav class="breadcrumbs"><a href="index.html">Documentation</a> &gt; Game Logic</nav>
+
+    <h1>Game Logic</h1>
+
+    <p>
+        The rules live in <code>include/core</code>. The move engine itself is the vendored
+        single-header library <code>include/chess/chess.hpp</code> (MIT, disservin), which handles
+        move generation, check, castling, en passant, promotion and notation. The <code>Game</code>
+        class wraps it with everything a chess application needs. None of this folder includes SFML,
+        so it can be unit tested.
+    </p>
+
+    <h2>The Game class</h2>
+
+    <ul>
+        <li><code>tryMove(from, to, promotion)</code> plays a move and returns a <code>MoveOutcome</code>; a promotion returns <code>NeedsPromotion</code> until the piece type is supplied.</li>
+        <li><code>legalTargets(from)</code> lists the squares a piece can move to. Castling is reported as the king's destination (g1/c1), not the rook's.</li>
+        <li><code>undo()</code> takes back the last move; <code>newGame()</code> resets to the standard position.</li>
+        <li><code>capturedBy(color)</code> lists the pieces a side has taken, in order.</li>
+        <li><code>moveText()</code> gives the moves in SAN ("e4", "Nf3", "O-O", "Qh5#"); <code>uciMoves()</code> gives UCI ("e2e4", "e7e8q"), which is what gets saved.</li>
+        <li><code>loadMoves(uci)</code> replays a UCI list from the start position; it fails atomically if any entry is malformed or illegal.</li>
+        <li><code>revision()</code> increases whenever the position or move list changes, so callers know when to refresh cached views.</li>
+    </ul>
+
+    <h2>Review mode</h2>
+
+    <p>
+        <code>setReviewPly(ply)</code> shows the position after an earlier move. While reviewing,
+        <code>displayBoard()</code> returns the reviewed position and no moves can be played;
+        setting the ply at or past the end of the game (or <code>std::nullopt</code>) returns to the
+        live game. <code>displayedLastMove()</code> reports the from/to of the move that led to the
+        displayed position, with castling as the king's own move (e1 -&gt; g1).
+    </p>
+
+    <h2>Endings</h2>
+
+    <p>How a game finishes is the <code>Ending</code> enum:</p>
+
+    <table>
+        <tr><th>Ending</th><th>Meaning</th></tr>
+        <tr><td>Checkmate</td><td>The side to move has no legal move and is in check.</td></tr>
+        <tr><td>Stalemate</td><td>No legal move, not in check.</td></tr>
+        <tr><td>InsufficientMaterial</td><td>Neither side can mate with the material left.</td></tr>
+        <tr><td>ThreefoldRepetition</td><td>The same position occurs three times.</td></tr>
+        <tr><td>FiftyMoveRule</td><td>Fifty moves without a capture or a pawn move.</td></tr>
+        <tr><td>Resignation / DrawAgreement</td><td>Decided by the players.</td></tr>
+        <tr><td>Timeout</td><td>A player flagged and the opponent <em>could</em> still mate.</td></tr>
+        <tr><td>TimeoutDraw</td><td>A player flagged but the opponent cannot mate (bare king or lone minor piece - <code>hasMatingMaterial</code>).</td></tr>
+    </table>
+
+    <h2>Clocks</h2>
+
+    <p>
+        <code>Clock</code> is a two-sided chess clock with increment and no threads: the caller feeds
+        it the current time once per frame. <code>tick(nowMs)</code> deducts the elapsed gap from the
+        side to move; <code>switchSide()</code> adds the increment and hands over; <code>stop()</code>
+        forgets the last tick so a paused game (dialog open, game over) is not charged.
+    </p>
+
+    <p>
+        <code>TimeControl.hpp</code> defines the six presets in picker order (same as the Python
+        game), each with a key ("none", "5+0", "3+2" ...), a label, a sublabel ("Blitz", "Rapid"),
+        and initial/increment milliseconds. <code>Clock::fromTimeControl</code> builds a clock from a
+        preset; <code>findTimeControl(key)</code> looks one up by key.
+    </p>
+
+    <h2>Sound cues</h2>
+
+    <p>
+        <code>SoundCue.hpp</code> names the five cues (Move, Capture, Check, Checkmate, Draw).
+        <code>cueForMove(capture, check, ending)</code> picks the most specific one: a game-ending
+        move beats check, which beats a capture. <code>fallbackCue</code> says what to play when no
+        sound file exists for a cue - check and game endings fall back to the capture sound, exactly
+        as the Python game does.
+    </p>
+
+    <h2>Arrows</h2>
+
+    <p>
+        <code>Arrows.hpp</code> stores the right-click annotation arrows as an <code>ArrowSet</code>
+        of from/to square pairs. <code>arrowPath</code> computes the drawn line: straight for ordinary
+        moves, an L-shaped bend for knights (one square one way, two the other) so the arrow traces
+        the knight's path. The set has a <code>revision()</code> counter so drawn copies can be reused.
+    </p>
+
+    <footer id="footer"></footer>
+    <script src="assets/footer.js"></script>
+</body>
+</html>

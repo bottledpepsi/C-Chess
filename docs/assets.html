@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Assets - C-Chess Documentation</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <nav class="breadcrumbs"><a href="index.html">Documentation</a> &gt; Assets</nav>
+
+    <h1>Assets</h1>
+
+    <p>
+        All fonts, images and sounds live in the repository's <code>assets/</code> folder. At build
+        time that folder is copied beside the executable, and the game loads everything through the
+        <code>AssetManager</code>.
+    </p>
+
+    <h2>The AssetManager</h2>
+
+    <p>A name-keyed registry with three maps:</p>
+
+    <ul>
+        <li><code>loadFont(name, path)</code> / <code>getFont(name)</code></li>
+        <li><code>loadTexture(name, path)</code> / <code>getTexture(name)</code></li>
+        <li><code>loadSound(name, path)</code> / <code>getSound(name)</code> / <code>hasSound(name)</code></li>
+    </ul>
+
+    <p>
+        Everything is registered by name in <code>App.cpp</code> at startup; renderers ask for the
+        names they need. <code>hasSound</code> lets the game check whether an optional cue sound was
+        supplied before trying to play it. <code>sharpCharacterSize(base, pixelScale)</code> rounds
+        font sizes so text stays crisp when the interface is scaled.
+    </p>
+
+    <h2>Piece images</h2>
+
+    <p>
+        <code>assets/images</code> holds one PNG per piece per colour. The texture names follow the
+        mapping in <code>PieceTextureKey.hpp</code>:
+    </p>
+
+    <table>
+        <tr><th>Piece</th><th>White</th><th>Black</th></tr>
+        <tr><td>Pawn</td><td><code>w_pawn</code></td><td><code>b_pawn</code></td></tr>
+        <tr><td>Knight</td><td><code>w_knight</code></td><td><code>b_knight</code></td></tr>
+        <tr><td>Bishop</td><td><code>w_bishop</code></td><td><code>b_bishop</code></td></tr>
+        <tr><td>Rook</td><td><code>w_rook</code></td><td><code>b_rook</code></td></tr>
+        <tr><td>Queen</td><td><code>w_queen</code></td><td><code>b_queen</code></td></tr>
+        <tr><td>King</td><td><code>w_king</code></td><td><code>b_king</code></td></tr>
+    </table>
+
+    <h2>Font</h2>
+
+    <p>
+        <code>assets/fonts/DejaVuSans.ttf</code> is the single font used for all text. Its size is
+        adjusted by <code>AssetManager::sharpCharacterSize</code> to stay sharp at any scale.
+    </p>
+
+    <h2>Sounds</h2>
+
+    <p>
+        <code>assets/audio</code> ships two cues: <code>move.ogg</code> and <code>capture.ogg</code>.
+        The check, checkmate and draw cues have no dedicated file by default and fall back to the
+        capture sound, as in the Python game (<code>fallbackCue</code> in
+        <code>core/SoundCue.hpp</code>). <code>InputHandler::setCueSound</code> can supply a
+        dedicated buffer for any cue.
+    </p>
+
+    <h2>Opening web links</h2>
+
+    <p>
+        <code>app/OpenUrl.hpp</code> opens a URL in the user's default browser. Only plain http(s)
+        links made of ordinary URL characters are accepted (<code>isSafeWebUrl</code>); anything else
+        returns false and does nothing. It is used for the website link on the main menu, whose
+        address comes from the <code>websiteUrl</code> config entry.
+    </p>
+
+    <footer id="footer"></footer>
+    <script src="assets/footer.js"></script>
+</body>
+</html>
